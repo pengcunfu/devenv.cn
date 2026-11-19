@@ -15,7 +15,8 @@
         PreviewKeyDown="OnPreviewKeyDown"
         StateChanged="OnWindowStateChanged"
         Deactivated="OnDeactivated">
-    <!-- 启动器（主窗口）：顶部菜单栏放系统工具、设置与帮助，内容区是内置工具分类网格。
+    <!-- 启动器（主窗口）：顶部菜单栏放系统工具、设置与帮助，内容区是内置工具分类网格，
+         底部新增任务条承载工具总数等状态信息。
          本地应用 / 文件夹 / 网站 / 开始菜单的快捷方式界面已移除。
          使用 Windows 默认窗口边框与标题栏，默认 960 × 680 DIP、在工作区内居中。 -->
     <Window.DataContext>
@@ -73,6 +74,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- 顶部菜单栏：全部系统工具按分类收进「系统工具」，外观交给应用默认菜单样式 -->
@@ -103,7 +105,7 @@
 
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />
-                <RowDefinition Height="Auto" MinHeight="56" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
             <Grid x:Name="PageContentHost" Grid.Row="0" Margin="0,12,0,0">
@@ -173,12 +175,6 @@
                            Visibility="{Binding Notice, Converter={StaticResource NonEmptyString}}" />
                 <TextBlock Margin="0,0,0,4"
                            HorizontalAlignment="Center"
-                           Text="{Binding Summary}"
-                           FontSize="12"
-                           Foreground="{DynamicResource LauncherTextMutedBrush}"
-                           Visibility="{Binding Summary, Converter={StaticResource NonEmptyString}}" />
-                <TextBlock Margin="0,0,0,4"
-                           HorizontalAlignment="Center"
                            Text="{Binding Message}"
                            FontSize="12"
                            Foreground="{DynamicResource LauncherDangerBrush}"
@@ -187,5 +183,22 @@
                            Visibility="{Binding Message, Converter={StaticResource NonEmptyString}}" />
             </StackPanel>
         </Grid>
+
+        <!-- 底部任务条：横贯窗口，承载工具总数等常驻状态；条目数靠右显示 -->
+        <Border Grid.Row="2"
+                Background="{DynamicResource LauncherSurfaceBrush}"
+                BorderBrush="{DynamicResource LauncherBorderBrush}"
+                BorderThickness="0,1,0,0"
+                Padding="16,6">
+            <Grid>
+                <TextBlock x:Name="TaskBarSummaryText"
+                           HorizontalAlignment="Right"
+                           VerticalAlignment="Center"
+                           Text="{Binding Summary}"
+                           FontSize="12"
+                           Foreground="{DynamicResource LauncherTextMutedBrush}"
+                           Visibility="{Binding Summary, Converter={StaticResource NonEmptyString}}" />
+            </Grid>
+        </Border>
     </Grid>
 </Window>
