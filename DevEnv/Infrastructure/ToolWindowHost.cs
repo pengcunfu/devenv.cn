@@ -26,6 +26,8 @@ public static class ToolWindowHost
         ["services"] = ("服务监控", () => new ServicesView()),
         ["ports"] = ("端口管理", () => new PortsView()),
         ["speed"] = ("网络测速", () => new SpeedTestView()),
+        ["net-repair"] = ("断网修复", () => new NetworkRepairView()),
+        ["arp-guard"] = ("ARP 防护", () => new ArpGuardView()),
         ["json"] = ("JSON 格式化器", () => new JsonToolView()),
         ["hosts"] = ("Hosts 文件编辑器", () => new HostsToolView()),
         ["hash"] = ("文件哈希计算器", () => new HashToolView()),

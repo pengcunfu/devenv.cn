@@ -209,6 +209,8 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         ("disk-cleaner", "C 盘清理", "系统维护", "清理临时文件与系统缓存", "\uE74D", "#65A30D"),
         ("startup", "启动项管理", "系统维护", "查看与管理开机启动项", "\uE7E8", "#CA8A04"),
         ("context-menu", "右键菜单管理", "系统维护", "自定义资源管理器右键菜单", "\uE700", "#6B7280"),
+        ("net-repair", "断网修复", "系统维护", "诊断并修复常见断网问题", "", "#B91C1C"),
+        ("arp-guard", "ARP 防护", "系统维护", "检测 ARP 欺骗并锁定网关", "", "#DC2626"),
         ("sysinfo", "系统信息", "系统维护", "查看硬件与系统快照", "\uE770", "#0F766E"),
     ];
 
@@ -302,6 +304,9 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
 
     /// <summary>内置工具页按分类分组后的区块（非搜索态）。</summary>
     public ObservableCollection<LauncherSection> ToolSections { get; } = [];
+
+    /// <summary>顶部「内置工具」菜单：每个分类一个子菜单，叶子项是具体工具。</summary>
+    public ObservableCollection<LauncherSection> BuiltinToolMenus { get; } = [];
 
     /// <summary>系统工具菜单栏：每个分类一个子菜单，叶子项是具体工具。</summary>
     public ObservableCollection<LauncherSection> SystemToolMenus { get; } = [];
@@ -666,6 +671,7 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         RebuildTiles();
         RebuildAllItems();
         RebuildSystemToolMenus();
+        RebuildBuiltinToolMenus();
         RebuildUtilityToolMenus();
 
         // 快速访问带来的增删只在底部提示一次；纯补标记不打扰用户
@@ -948,8 +954,8 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         }
         else if (IsBuiltinToolsPage)
         {
-            EmptyTitle = "没有可用的内置工具";
-            EmptyHint = "宿主内置小工具会显示在这里";
+            EmptyTitle = "全部工具都在顶部菜单";
+            EmptyHint = "从「系统工具」「内置工具」「实用工具」菜单打开";
         }
         else
         {
@@ -1091,7 +1097,8 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
                     : IsSystemToolsPage
                         ? $"{_tools.Count} 项"
                         : IsBuiltinToolsPage
-                            ? $"{_builtinTools.Count} 项"
+                            // 内容区已无卡片，任务条显示三个菜单里的工具总数
+                            ? $"顶部菜单共 {_tools.Count + _builtinTools.Count + _utilityTools.Count} 项"
                             : IsEditableLauncherPage
                                 ? $"{VisibleEntries.Count} 项"
                                 : string.Empty;
@@ -1115,6 +1122,14 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         UtilityToolMenus.Clear();
         foreach (var section in BuildSections(_utilityTools, UtilityCategoryOrder))
             UtilityToolMenus.Add(section);
+    }
+
+    /// <summary>内置工具收进顶部菜单：按环境 / 监控 / 窗口入口分类，每个分类一个子菜单。</summary>
+    private void RebuildBuiltinToolMenus()
+    {
+        BuiltinToolMenus.Clear();
+        foreach (var section in BuildSections(_builtinTools, BuiltinCategoryOrder))
+            BuiltinToolMenus.Add(section);
     }
 
     /// <summary>把内置工具按 Category 拆成「标签 + 图标」区块；搜索 / 其它页签清空。</summary>
@@ -1148,7 +1163,8 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
     {
         StartMenuPage => _startMenuTiles,
         SystemToolsPage => _tools,
-        BuiltinToolsPage => _builtinTools,
+        // 内置工具全部收进顶部菜单，内容区不再显示卡片
+        BuiltinToolsPage => [],
         >= 0 and < LauncherLayout.EditablePageCount => _pageTiles[page],
         _ => [],
     };

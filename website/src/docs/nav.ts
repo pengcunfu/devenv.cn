@@ -75,6 +75,18 @@ export const sidebarGroups: SidebarGroup[] = [
         description:
           '使用 DevEnv 的 C 盘清理工具扫描临时文件、系统缓存、浏览器缓存与回收站，查看占用并安全清理，释放磁盘空间。',
       },
+      {
+        text: '断网修复',
+        path: '/guide/netrepair/getting-started',
+        description:
+          '使用 DevEnv 的断网修复工具诊断网卡、网关、DNS、代理与 Hosts，一键修复常见的「能连 Wi-Fi 却上不了网」，并重置 Winsock 与 TCP/IP。',
+      },
+      {
+        text: 'ARP 防护',
+        path: '/guide/arpguard/getting-started',
+        description:
+          '使用 DevEnv 的 ARP 防护工具监测本机 ARP 表、记录网关 MAC 基线，识别网关 MAC 变化与同一 MAC 多 IP 等欺骗特征，并写入静态 ARP 绑定抵御中间人攻击。',
+      },
     ],
   },
   {

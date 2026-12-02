@@ -1,8 +1,10 @@
+using DevEnv.Core.ArpGuard.Services;
 using DevEnv.Core.Components;
 using DevEnv.Core.DiskCleaner.Services;
 using DevEnv.Core.FileTools.Services;
 using DevEnv.Core.LavaEnv;
 using DevEnv.Core.LavaEnv.Services;
+using DevEnv.Core.NetworkRepair.Services;
 using DevEnv.Core.ServiceWatch.Services;
 
 namespace DevEnv.Core.Services;
@@ -28,6 +30,8 @@ public static class CoreServices
     public static ProcessService Processes { get; } = new();
     public static ServiceManagerService WindowsServices { get; } = new();
     public static NetworkService Network { get; } = new();
+    public static NetworkRepairService NetworkRepair { get; } = new();
+    public static ArpGuardService ArpGuard { get; } = new();
     public static ClipboardService Clipboard { get; } = new();
     public static UtilityService Utility { get; } = new();
     public static FileUnlockService FileUnlock { get; } = new();

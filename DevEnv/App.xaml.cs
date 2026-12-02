@@ -5,9 +5,11 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media.Imaging;
 using DevEnv.Core;
+using DevEnv.Core.ArpGuard.Services;
 using DevEnv.Core.Input;
 using DevEnv.Core.Services;
 using DevEnv.Core.LavaEnv.Services;
+using DevEnv.Core.NetworkRepair.Services;
 using DevEnv.Core.Updates;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.SigXor;
@@ -123,12 +125,52 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        // 断网修复自检：只读检测 + 工具窗加载 + 自动诊断
+        int netRepairCheckIndex = Array.FindIndex(e.Args, a =>
+            string.Equals(a, NetworkRepairProbe.Argument, StringComparison.OrdinalIgnoreCase));
+        if (netRepairCheckIndex >= 0)
+        {
+            string report = netRepairCheckIndex + 1 < e.Args.Length ? e.Args[netRepairCheckIndex + 1] : "";
+            Shutdown(NetworkRepairProbe.Run(string.IsNullOrWhiteSpace(report) ? [] : [report]));
+            return;
+        }
+
+        // ARP 防护自检：工具窗加载、ARP 表读取、页签切换与数据绑定
+        int arpCheckIndex = Array.FindIndex(e.Args, a =>
+            string.Equals(a, ArpGuardProbe.Argument, StringComparison.OrdinalIgnoreCase));
+        if (arpCheckIndex >= 0)
+        {
+            string report = arpCheckIndex + 1 < e.Args.Length ? e.Args[arpCheckIndex + 1] : "";
+            Shutdown(ArpGuardProbe.Run(string.IsNullOrWhiteSpace(report) ? [] : [report]));
+            return;
+        }
+
         // 右键菜单管理提权子进程：执行完立即退出（绕过单实例）
         var applyIndex = Array.FindIndex(e.Args, a =>
             string.Equals(a, ContextMenuService.ElevatedArgument, StringComparison.OrdinalIgnoreCase));
         if (applyIndex >= 0 && applyIndex + 1 < e.Args.Length)
         {
             ContextMenuService.ExecuteElevatedRequest(e.Args[applyIndex + 1]);
+            Shutdown();
+            return;
+        }
+
+        // 断网修复提权子进程：执行修复步骤、回写结果后退出（绕过单实例）
+        var netRepairIndex = Array.FindIndex(e.Args, a =>
+            string.Equals(a, NetworkRepairElevation.Argument, StringComparison.OrdinalIgnoreCase));
+        if (netRepairIndex >= 0 && netRepairIndex + 1 < e.Args.Length)
+        {
+            Environment.ExitCode = NetworkRepairElevation.ExecuteElevatedRequest(e.Args[netRepairIndex + 1]);
+            Shutdown();
+            return;
+        }
+
+        // ARP 防护提权子进程：写 / 删静态 ARP 条目后退出（绕过单实例）
+        var arpGuardIndex = Array.FindIndex(e.Args, a =>
+            string.Equals(a, ArpGuardService.ElevatedArgument, StringComparison.OrdinalIgnoreCase));
+        if (arpGuardIndex >= 0 && arpGuardIndex + 1 < e.Args.Length)
+        {
+            Environment.ExitCode = ArpGuardService.ExecuteElevatedRequest(e.Args[arpGuardIndex + 1]);
             Shutdown();
             return;
         }
@@ -178,6 +220,9 @@ public partial class App : System.Windows.Application
         AutostartHelper.MigrateLegacyNames();
         ThemeManager.ApplyFromSettings();
         WireHostCallbacks();
+
+        // ARP 防护：按设置开启后台监控（只读 ARP 表；写静态条目需要提权）
+        CoreServices.ArpGuard.StartIfAutoStart();
 
         // 启动时不显示任何窗口，只驻留托盘。主窗口 = 启动器（预热后挂到
         // Application.MainWindow）；热键挂在专用隐藏 HWND 上，功能页一律走工具窗。
@@ -434,6 +479,7 @@ public partial class App : System.Windows.Application
 
         _clipboardWatcher?.Dispose();
         _clipboardWatcher = null;
+        try { CoreServices.ArpGuard.Dispose(); } catch { /* 已在退出路径 */ }
         if (_tray is not null)
         {
             _tray.Visible = false;
@@ -674,6 +720,8 @@ public partial class App : System.Windows.Application
                 }
             }));
         HostCallbacks.RestartElevated += asAdmin => Dispatcher.BeginInvoke(new Action(() => RestartProcess(asAdmin)));
+        HostCallbacks.OnArpThreatDetected += item => Dispatcher.BeginInvoke(new Action(() =>
+            _tray?.ShowBalloon($"ARP 防护：{item.Message}", Forms.ToolTipIcon.Warning)));
         HostCallbacks.PickExecutable = () =>
         {
             using var dlg = new Forms.OpenFileDialog { Filter = "可执行文件 (*.exe)|*.exe", Multiselect = false };

@@ -91,7 +91,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 顶部菜单栏：「系统工具」「实用工具」按分类收进子菜单，外观交给应用默认菜单样式 -->
+        <!-- 顶部菜单栏：「系统工具」「内置工具」「实用工具」按分类收进子菜单，外观交给应用默认菜单样式 -->
         <Menu x:Name="MainMenu"
               Grid.Row="0"
               VerticalAlignment="Center">
@@ -99,6 +99,11 @@
                       Header="系统工具(_S)"
                       Style="{StaticResource TopLevelMenuItemStyle}"
                       ItemsSource="{Binding SystemToolMenus}"
+                      ItemContainerStyle="{StaticResource SystemToolGroupMenuItem}" />
+            <MenuItem x:Name="BuiltinToolsMenuItem"
+                      Header="内置工具(_T)"
+                      Style="{StaticResource TopLevelMenuItemStyle}"
+                      ItemsSource="{Binding BuiltinToolMenus}"
                       ItemContainerStyle="{StaticResource SystemToolGroupMenuItem}" />
             <MenuItem x:Name="UtilityToolsMenuItem"
                       Header="实用工具(_U)"

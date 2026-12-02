@@ -1,0 +1,394 @@
+<UserControl x:Class="DevEnv.Host.Views.ArpGuardView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:DevEnv.Host.ViewModels"
+             d:DataContext="{d:DesignInstance Type=vm:ArpGuardViewModel}"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+    <UserControl.DataContext>
+        <vm:ArpGuardViewModel />
+    </UserControl.DataContext>
+
+    <UserControl.Resources>
+        <!-- 防护状态大圆点：颜色全部走主题资源 -->
+        <Style x:Key="ArpProtectionDotStyle" TargetType="Ellipse">
+            <Setter Property="Width" Value="10" />
+            <Setter Property="Height" Value="10" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ProtectionKind}" Value="active">
+                    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ProtectionKind}" Value="warning">
+                    <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ProtectionKind}" Value="danger">
+                    <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- ARP 表行状态点 -->
+        <Style x:Key="ArpDeviceDotStyle" TargetType="Ellipse">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusKind}" Value="trusted">
+                    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="gateway">
+                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="changed">
+                    <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="conflict">
+                    <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKind}" Value="offline">
+                    <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 事件级别文字颜色 -->
+        <Style x:Key="ArpEventLevelTextStyle" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding LevelKind}" Value="danger">
+                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LevelKind}" Value="warning">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LevelKind}" Value="info">
+                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ArpEventDotStyle" TargetType="Ellipse">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding LevelKind}" Value="danger">
+                    <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LevelKind}" Value="warning">
+                    <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding LevelKind}" Value="info">
+                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="ArpCellTextStyle" TargetType="TextBlock">
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="14">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock Text="ARP 防护" Style="{DynamicResource PageTitleStyle}" />
+            <TextBlock Text="监测本机 ARP 表，识别网关 MAC 变化、绑定被改写与同一 MAC 多 IP 等欺骗特征；写入静态 ARP 绑定后，系统会忽略伪造的 ARP 应答。"
+                       Style="{DynamicResource PageHintStyle}"
+                       TextWrapping="Wrap" />
+        </StackPanel>
+
+        <!-- 状态卡片：防护状态 / 网关 / 设备统计 -->
+        <Border DockPanel.Dock="Top" Style="{StaticResource CardStyle}" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <Ellipse Style="{StaticResource ArpProtectionDotStyle}" />
+                        <TextBlock Text="{Binding ProtectionText}"
+                                   FontSize="18"
+                                   FontWeight="SemiBold"
+                                   Margin="8,0,0,0"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding Summary}"
+                               Style="{DynamicResource MutedTextStyle}"
+                               Margin="0,4,0,0" />
+                    <TextBlock Text="{Binding GatewaySummary}"
+                               Style="{DynamicResource MutedTextStyle}"
+                               TextWrapping="Wrap"
+                               Margin="0,2,0,0" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center">
+                    <Button MinWidth="104"
+                            Margin="0,0,8,0"
+                            Padding="14,5"
+                            Command="{Binding ToggleMonitoringCommand}">
+                        <Button.Style>
+                            <Style TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+                                <Setter Property="Content" Value="开始监控" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsMonitoring}" Value="True">
+                                        <Setter Property="Content" Value="停止监控" />
+                                        <Setter Property="Background" Value="{DynamicResource WarningBrush}" />
+                                        <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button Content="扫描局域网"
+                            MinWidth="96"
+                            Margin="0,0,8,0"
+                            Padding="14,5"
+                            Command="{Binding ScanLanCommand}" />
+                    <Button Content="刷新"
+                            MinWidth="72"
+                            Padding="14,5"
+                            Command="{Binding RefreshNowCommand}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- 防护选项 -->
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <CheckBox Content="启动软件时自动监控"
+                      IsChecked="{Binding AutoStart}"
+                      Margin="0,0,18,6" />
+            <CheckBox Content="检测到变化时自动恢复静态绑定"
+                      IsChecked="{Binding AutoRepair}"
+                      ToolTip="仅在程序已以管理员身份运行时生效；普通权限下仍以告警为主"
+                      Margin="0,0,18,6" />
+            <CheckBox Content="高危事件弹托盘提醒"
+                      IsChecked="{Binding Notify}"
+                      Margin="0,0,18,6" />
+            <TextBlock Text="检测间隔"
+                       VerticalAlignment="Center"
+                       Margin="0,0,6,6"
+                       Style="{DynamicResource MutedTextStyle}" />
+            <ComboBox ItemsSource="{Binding IntervalOptions}"
+                      SelectedItem="{Binding IntervalSeconds}"
+                      Width="72"
+                      Margin="0,0,4,6" />
+            <TextBlock Text="秒"
+                       VerticalAlignment="Center"
+                       Margin="0,0,18,6"
+                       Style="{DynamicResource MutedTextStyle}" />
+            <Button Content="重新学习网关基线"
+                    Margin="0,0,8,6"
+                    Padding="12,4"
+                    Command="{Binding LearnBaselinesCommand}" />
+            <Button Content="重新应用静态绑定"
+                    Margin="0,0,8,6"
+                    Padding="12,4"
+                    Command="{Binding RepairAllCommand}" />
+        </WrapPanel>
+
+        <!-- 普通权限提示：监控不受影响，仅写静态条目需要提权 -->
+        <StackPanel DockPanel.Dock="Top"
+                    Orientation="Horizontal"
+                    Margin="0,0,0,6"
+                    Visibility="{Binding IsElevated, Converter={StaticResource FalseToVisibility}}">
+            <TextBlock Text="当前为普通权限：监控与告警正常，写入静态 ARP 绑定时会单独请求管理员授权。"
+                       Style="{DynamicResource MutedTextStyle}"
+                       VerticalAlignment="Center"
+                       TextWrapping="Wrap" />
+            <Button Content="以管理员身份重启"
+                    Style="{StaticResource LinkButtonStyle}"
+                    Margin="8,0,0,0"
+                    Command="{Binding RestartElevatedCommand}" />
+        </StackPanel>
+
+        <TextBlock DockPanel.Dock="Top"
+                   Text="{Binding Message}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8"
+                   Visibility="{Binding Message, Converter={StaticResource NonEmptyString}}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource MutedTextStyle}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasError}" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <TabControl Margin="0,4,0,0">
+            <TabItem Header="ARP 表">
+                <DockPanel Margin="8">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <TextBox Width="220"
+                                 Margin="0,0,8,0"
+                                 Style="{StaticResource SearchBoxStyle}"
+                                 Tag="搜索 IP / MAC / 接口"
+                                 ToolTip="按 IP、MAC、接口或状态过滤"
+                                 Text="{Binding Query, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button Content="绑定所选"
+                                Margin="0,0,8,0"
+                                Padding="12,4"
+                                Style="{StaticResource AccentButtonStyle}"
+                                Command="{Binding BindSelectedCommand}" />
+                        <Button Content="绑定网关"
+                                Margin="0,0,8,0"
+                                Padding="12,4"
+                                Command="{Binding BindGatewayCommand}" />
+                        <Button Content="解除绑定"
+                                Margin="0,0,12,0"
+                                Padding="12,4"
+                                Command="{Binding UnbindSelectedCommand}" />
+                        <TextBlock Text="{Binding ScanText}"
+                                   VerticalAlignment="Center"
+                                   Style="{DynamicResource MutedTextStyle}" />
+                    </WrapPanel>
+
+                    <DataGrid ItemsSource="{Binding Devices}"
+                              SelectedItem="{Binding SelectedDevice, Mode=TwoWay}"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              CanUserAddRows="False"
+                              HeadersVisibility="Column">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="ToolTip" Value="{Binding Note}" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StatusKind}" Value="conflict">
+                                        <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusKind}" Value="changed">
+                                        <Setter Property="Background" Value="{DynamicResource SelectedBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="状态" Width="90">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Style="{StaticResource ArpDeviceDotStyle}"
+                                                     Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding StatusText}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="IP 地址" Binding="{Binding IpAddress}" Width="150" />
+                            <DataGridTextColumn Header="MAC 地址" Binding="{Binding MacAddress}" Width="170" />
+                            <DataGridTextColumn Header="类型" Binding="{Binding TypeText}" Width="64" />
+                            <DataGridTemplateColumn Header="网关" Width="58">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="是"
+                                                   HorizontalAlignment="Center"
+                                                   Visibility="{Binding IsGateway, Converter={StaticResource TrueToVisibility}}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="绑定" Width="58">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="已绑定"
+                                                   HorizontalAlignment="Center"
+                                                   Visibility="{Binding IsTrusted, Converter={StaticResource TrueToVisibility}}" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="接口" Binding="{Binding InterfaceName}" Width="140" />
+                            <DataGridTextColumn Header="最近出现" Binding="{Binding LastSeenText}" Width="90" />
+                            <DataGridTextColumn Header="说明" Binding="{Binding Note}" Width="*" MinWidth="160">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <TabItem Header="事件记录">
+                <DockPanel Margin="8">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button Content="清空事件"
+                                Margin="0,0,8,0"
+                                Padding="12,4"
+                                Command="{Binding ClearEventsCommand}" />
+                        <Button Content="打开数据目录"
+                                Margin="0,0,12,0"
+                                Padding="12,4"
+                                Command="{Binding OpenDataFolderCommand}" />
+                        <TextBlock Text="{Binding Summary}"
+                                   VerticalAlignment="Center"
+                                   Style="{DynamicResource MutedTextStyle}" />
+                    </WrapPanel>
+
+                    <DataGrid ItemsSource="{Binding Events}"
+                              SelectedItem="{Binding SelectedEvent, Mode=TwoWay}"
+                              AutoGenerateColumns="False"
+                              IsReadOnly="True"
+                              CanUserAddRows="False"
+                              HeadersVisibility="Column">
+                        <DataGrid.RowStyle>
+                            <Style TargetType="DataGridRow">
+                                <Setter Property="ToolTip" Value="{Binding Message}" />
+                            </Style>
+                        </DataGrid.RowStyle>
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="时间" Binding="{Binding TimeText}" Width="130" />
+                            <DataGridTemplateColumn Header="级别" Width="72">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Ellipse Style="{StaticResource ArpEventDotStyle}" Margin="0,0,6,0" />
+                                            <TextBlock Text="{Binding LevelText}"
+                                                       Style="{StaticResource ArpEventLevelTextStyle}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="事件" Binding="{Binding Kind}" Width="130" />
+                            <DataGridTextColumn Header="IP 地址" Binding="{Binding IpAddress}" Width="140" />
+                            <DataGridTextColumn Header="MAC 变化" Binding="{Binding MacChangeText}" Width="200" />
+                            <DataGridTextColumn Header="接口" Binding="{Binding InterfaceName}" Width="120" />
+                            <DataGridTextColumn Header="说明" Binding="{Binding Message}" Width="*" MinWidth="200">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                            <DataGridTextColumn Header="处置" Binding="{Binding Resolution}" Width="150">
+                                <DataGridTextColumn.ElementStyle>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                                        <Setter Property="VerticalAlignment" Value="Center" />
+                                        <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                    </Style>
+                                </DataGridTextColumn.ElementStyle>
+                            </DataGridTextColumn>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>

@@ -227,41 +227,71 @@ public static class ShortcutLauncherProbe
 
             window.CloseMenusForProbe();
             Pump();
-            Check("内置工具分类网格已生成容器",
-                window.SectionGrid.Items.Count > 0
-                && window.SectionGrid.ItemContainerGenerator.ContainerFromIndex(0) is not null,
-                $"sections={window.SectionGrid.Items.Count}");
 
-            vm.SelectedPage = 4;
+            // 内置工具同样收进顶部菜单：环境 / 监控 / 窗口入口三组
+            Check("内置工具全部进入顶部菜单",
+                vm.BuiltinToolMenus.Count == 3
+                && vm.BuiltinToolMenus.Select(section => section.Title).SequenceEqual(
+                    new[] { "环境", "监控", "窗口入口" })
+                && vm.BuiltinToolMenus.All(section =>
+                    section.Entries.Count > 0
+                    && section.Entries.All(entry => entry.Kind == ShortcutKind.InternalTool)),
+                $"menus={string.Join(", ", vm.BuiltinToolMenus.Select(s => s.Title))}");
+            var builtinMenuEntries = vm.BuiltinToolMenus.SelectMany(section => section.Entries).ToList();
+            Check("内置工具菜单覆盖宿主窗口入口",
+                builtinMenuEntries.Count > 0
+                && builtinMenuEntries.Select(entry => entry.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                    == builtinMenuEntries.Count
+                && builtinMenuEntries.Any(entry => entry.Key == "devenv")
+                && builtinMenuEntries.Any(entry => entry.Key == "network")
+                && builtinMenuEntries.Any(entry => entry.Key == "translator")
+                && builtinMenuEntries.Any(entry => entry.Key == "clipboard"),
+                $"共 {builtinMenuEntries.Count} 项");
+            Check("内置工具叶子项都带彩色图标",
+                builtinMenuEntries.All(entry => entry.HasToolBadge && !entry.ShowsKindGlyph),
+                $"缺图标 {builtinMenuEntries.Count(e => !e.HasToolBadge)} 项");
+            Check("菜单栏已绑定内置工具菜单",
+                ReferenceEquals(window.BuiltinToolsMenuItem.ItemsSource, vm.BuiltinToolMenus),
+                "BuiltinToolsMenuItem.ItemsSource 与 BuiltinToolMenus 不是同一集合");
+
+            // 内置工具菜单能展开：分类子菜单 + 叶子项带条目数据
+            window.CloseMenusForProbe();
             Pump();
-            Check("内置工具页只含环境 / 监控 / 窗口入口",
-                vm.IsBuiltinToolsPage
-                && vm.VisibleEntries.Count > 0
-                && vm.VisibleEntries.All(e => e.Kind == ShortcutKind.InternalTool)
-                && vm.VisibleEntries.All(e => e.Category is "环境" or "监控" or "窗口入口"),
-                $"共 {vm.VisibleEntries.Count} 项：{string.Join(" / ", vm.VisibleEntries.Select(e => e.Key))}");
-            Check("内置工具页不再包含实用工具",
-                vm.VisibleEntries.All(e => e.Category != "实用工具")
-                && utilityEntries.All(u => vm.VisibleEntries.All(e => e.Key != u.Key)),
-                string.Join(" / ", vm.VisibleEntries.Select(e => e.Key)));
-            Check("内置工具都带彩色图标",
-                vm.VisibleEntries.All(e => e.HasToolBadge && !e.ShowsKindGlyph),
-                $"缺图标 {vm.VisibleEntries.Count(e => !e.HasToolBadge)} 项");
-            var builtinKeys = vm.VisibleEntries.Select(e => e.Key).ToList();
-            Check("内置工具不再包含快捷方式窗口入口",
-                builtinKeys.All(key => !key.StartsWith("shortcut-", StringComparison.OrdinalIgnoreCase)),
-                string.Join(" / ", builtinKeys));
+            window.Activate();
+            Pump();
+            window.BuiltinToolsMenuItem.IsSubmenuOpen = true;
+            Pump();
+            var builtinGroupItem = window.BuiltinToolsMenuItem.IsSubmenuOpen
+                ? window.BuiltinToolsMenuItem.ItemContainerGenerator.ContainerFromIndex(0) as MenuItem
+                : null;
+            if (builtinGroupItem is not null)
+            {
+                builtinGroupItem.IsSubmenuOpen = true;
+                Pump();
+                var builtinLeaf = builtinGroupItem.ItemContainerGenerator.ContainerFromIndex(0) as MenuItem;
+                Check("内置工具菜单可展开并生成分类项与叶子项",
+                    builtinLeaf is { DataContext: LauncherEntry },
+                    builtinLeaf is null ? "叶子容器为 null" : $"Header={builtinLeaf.Header?.GetType().Name ?? "null"}");
+            }
+            else if (window.BuiltinToolsMenuItem.IsSubmenuOpen)
+            {
+                Check("内置工具菜单可展开并生成分类项", false, "分类容器为 null");
+            }
+            else
+            {
+                report.AppendLine(
+                    $"SKIP  内置工具菜单弹层（探针窗口未获得前台，items={window.BuiltinToolsMenuItem.Items.Count}）");
+            }
+
+            window.CloseMenusForProbe();
+            Pump();
+
+            // 内容区不再显示工具卡片：网格为空，只显示空状态
+            Check("内容区不再显示内置工具卡片",
+                window.SectionGrid.Items.Count == 0 && vm.VisibleEntries.Count == 0 && vm.IsEmpty,
+                $"sections={window.SectionGrid.Items.Count}, visible={vm.VisibleEntries.Count}");
             Check("内置工具页只读（无添加 / 框选 / 分组）",
                 !vm.IsEditableView && !vm.CanAddOnCurrentPage && !vm.CanCreateGroup);
-
-            vm.SelectedPage = 4;
-            Pump();
-            Check("内置工具按分类标签展示",
-                vm.ShowsToolSections
-                && vm.ToolSections.Count == 3
-                && vm.ToolSections.Any(section => section.Title == "窗口入口")
-                && vm.ToolSections.All(section => section.Title != "实用工具"),
-                $"sections={string.Join(", ", vm.ToolSections.Select(s => s.Title))}");
 
             window.ShowPage("tools");
             WaitUntil(() => !vm.IsShortcutDataLoading && vm.SystemToolMenus.Count > 0, 15_000);
@@ -277,10 +307,15 @@ public static class ShortcutLauncherProbe
 
             window.CloseMenusForProbe();
             window.ShowPage("builtin");
-            WaitUntil(() => !vm.IsShortcutDataLoading, 15_000);
+            WaitUntil(() => !vm.IsShortcutDataLoading && vm.BuiltinToolMenus.Count > 0, 15_000);
+            WaitUntil(() => window.BuiltinToolsMenuItem.IsSubmenuOpen, 2_000);
             Pump();
-            Check("DEVENV_START_PAGE=builtin 切到内置工具页签",
+            Check("DEVENV_START_PAGE=builtin 切到内置工具页",
                 vm.SelectedPage == 4 && vm.IsBuiltinToolsPage && !vm.IsInsideGroup && !vm.IsSearching);
+            if (window.BuiltinToolsMenuItem.IsSubmenuOpen)
+                report.AppendLine("OK    builtin 路由展开内置工具菜单");
+            else
+                report.AppendLine("SKIP  builtin 路由菜单展开（探针窗口未获得前台）");
 
             window.ShowPage("utility");
             WaitUntil(() => !vm.IsShortcutDataLoading && vm.UtilityToolMenus.Count > 0, 15_000);

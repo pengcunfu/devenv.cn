@@ -27,6 +27,7 @@ public static class MainWindowProbe
         ("services", "服务监控"),
         ("ports", "端口管理"),
         ("speed", "网络测速"),
+        ("net-repair", "断网修复"),
         ("startup", "启动项管理"),
         ("disk-cleaner", "C 盘清理"),
         ("context-menu", "右键菜单管理"),
@@ -34,6 +35,7 @@ public static class MainWindowProbe
         ("text-diff", "文本对比"),
         ("batch-rename", "批量重命名"),
         ("color", "颜色工具"),
+        ("arp-guard", "ARP 防护"),
         ("sysinfo", "系统信息"),
     ];
 

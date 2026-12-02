@@ -45,6 +45,9 @@ public partial class ShortcutsWindow : Window
     /// <summary>DEVENV_START_PAGE=tools：数据落定后自动展开「系统工具」菜单。</summary>
     private bool _openSystemToolsMenuPending;
 
+    /// <summary>DEVENV_START_PAGE=builtin：数据落定后自动展开「内置工具」菜单。</summary>
+    private bool _openBuiltinToolsMenuPending;
+
     /// <summary>DEVENV_START_PAGE=utility：数据落定后自动展开「实用工具」菜单。</summary>
     private bool _openUtilityToolsMenuPending;
 
@@ -54,12 +57,15 @@ public partial class ShortcutsWindow : Window
         ApplySystemColorScheme();
 
         ViewModel.SystemToolMenus.CollectionChanged += (_, _) => TryOpenSystemToolsMenu();
+        ViewModel.BuiltinToolMenus.CollectionChanged += (_, _) => TryOpenBuiltinToolsMenu();
         ViewModel.UtilityToolMenus.CollectionChanged += (_, _) => TryOpenUtilityToolsMenu();
 
         // 菜单弹出层在窗口外：打开期间要压制「点窗口外 / 失焦就收起」，
         // 否则点第一下菜单项就会把启动器藏起来（和右键菜单同一处理）。
         SystemToolsMenuItem.SubmenuOpened += (_, _) => _menuOpen = true;
         SystemToolsMenuItem.SubmenuClosed += (_, _) => _menuOpen = false;
+        BuiltinToolsMenuItem.SubmenuOpened += (_, _) => _menuOpen = true;
+        BuiltinToolsMenuItem.SubmenuClosed += (_, _) => _menuOpen = false;
         UtilityToolsMenuItem.SubmenuOpened += (_, _) => _menuOpen = true;
         UtilityToolsMenuItem.SubmenuClosed += (_, _) => _menuOpen = false;
 
@@ -209,9 +215,10 @@ public partial class ShortcutsWindow : Window
         if (!string.IsNullOrWhiteSpace(pageId))
             ViewModel.SelectedPage = NormalizePageId(pageId);
 
-        // tools 路由不再有页签可切，改为展开顶部「系统工具」菜单；utility 同理展开「实用工具」
+        // 内容区已无工具卡片，tools / builtin / utility 路由统一改为展开对应的顶部菜单
         var route = pageId?.Trim().TrimStart('/');
         _openSystemToolsMenuPending = string.Equals(route, "tools", StringComparison.OrdinalIgnoreCase);
+        _openBuiltinToolsMenuPending = string.Equals(route, "builtin", StringComparison.OrdinalIgnoreCase);
         _openUtilityToolsMenuPending = string.Equals(route, "utility", StringComparison.OrdinalIgnoreCase);
 
         if (!IsVisible)
@@ -229,6 +236,7 @@ public partial class ShortcutsWindow : Window
         _shownAtUtc = DateTime.UtcNow;
         BringToForeground();
         TryOpenSystemToolsMenu();
+        TryOpenBuiltinToolsMenu();
         TryOpenUtilityToolsMenu();
     }
 
@@ -240,6 +248,17 @@ public partial class ShortcutsWindow : Window
 
         _openSystemToolsMenuPending = false;
         SystemToolsMenuItem.IsSubmenuOpen = true;
+        return true;
+    }
+
+    /// <summary>数据落定且窗口可见后展开内置工具菜单。</summary>
+    private bool TryOpenBuiltinToolsMenu()
+    {
+        if (!_openBuiltinToolsMenuPending || ViewModel.BuiltinToolMenus.Count == 0 || !IsVisible)
+            return false;
+
+        _openBuiltinToolsMenuPending = false;
+        BuiltinToolsMenuItem.IsSubmenuOpen = true;
         return true;
     }
 
@@ -266,7 +285,7 @@ public partial class ShortcutsWindow : Window
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
-    /// <summary>启动器只剩内置工具一页；tools 路由由 <see cref="ShowPage"/> 额外展开菜单。</summary>
+    /// <summary>启动器内容区为空，只保留内置工具页壳；tools / builtin / utility 路由由 <see cref="ShowPage"/> 展开对应菜单。</summary>
     private static int NormalizePageId(string? pageId) => 4;
 
     /// <summary>从外部收起（Win 键再次按下、托盘入口等）。</summary>
@@ -313,6 +332,7 @@ public partial class ShortcutsWindow : Window
     internal void CloseMenusForProbe()
     {
         SystemToolsMenuItem.IsSubmenuOpen = false;
+        BuiltinToolsMenuItem.IsSubmenuOpen = false;
         UtilityToolsMenuItem.IsSubmenuOpen = false;
         if (Root.ContextMenu is { IsOpen: true } menu)
             menu.IsOpen = false;

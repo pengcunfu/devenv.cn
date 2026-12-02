@@ -1,0 +1,533 @@
+<UserControl x:Class="DevEnv.Host.Views.NetworkRepairView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:DevEnv.Host.ViewModels"
+             x:Name="Root"
+             d:DataContext="{d:DesignInstance Type=vm:NetworkRepairViewModel}"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d">
+    <UserControl.DataContext>
+        <vm:NetworkRepairViewModel />
+    </UserControl.DataContext>
+
+    <UserControl.Resources>
+        <!-- 诊断清单的状态点：按字符串状态着色，颜色全部走主题资源 -->
+        <Style x:Key="CheckStatusDotStyle" TargetType="Ellipse">
+            <Setter Property="Width" Value="9" />
+            <Setter Property="Height" Value="9" />
+            <Setter Property="Margin" Value="0,5,10,0" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusKey}" Value="Ok">
+                    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKey}" Value="Warning">
+                    <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKey}" Value="Error">
+                    <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKey}" Value="Info">
+                    <Setter Property="Fill" Value="{DynamicResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CheckStatusTextStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding StatusKey}" Value="Ok">
+                    <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKey}" Value="Warning">
+                    <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKey}" Value="Error">
+                    <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding StatusKey}" Value="Info">
+                    <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 总览大圆点：绑定根视图模型的 OverallStateKey -->
+        <Style x:Key="OverviewDotStyle" TargetType="Ellipse">
+            <Setter Property="Width" Value="14" />
+            <Setter Property="Height" Value="14" />
+            <Setter Property="Fill" Value="{DynamicResource TextMutedBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding OverviewStateKey}" Value="Ok">
+                    <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding OverviewStateKey}" Value="Warning">
+                    <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding OverviewStateKey}" Value="Error">
+                    <Setter Property="Fill" Value="{DynamicResource DangerBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="HeroNumberStyle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="30" />
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="HorizontalAlignment" Value="Right" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        </Style>
+
+        <Style x:Key="ActionButtonStyle" TargetType="Button" BasedOn="{StaticResource BaseButtonStyle}">
+            <Setter Property="Margin" Value="0,0,8,8" />
+            <Setter Property="MinWidth" Value="96" />
+            <Setter Property="Padding" Value="14,6" />
+        </Style>
+    </UserControl.Resources>
+
+    <DockPanel Margin="14">
+        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <TextBlock Text="断网修复" Style="{DynamicResource PageTitleStyle}" />
+            <TextBlock Text="检测网卡、网关、DNS、代理与 Hosts，一键修复常见的「能连 Wi-Fi 却上不了网」"
+                       Style="{DynamicResource PageHintStyle}" />
+        </StackPanel>
+
+        <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+            <Button Content="一键诊断"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Margin="0,0,8,8"
+                    Padding="16,6"
+                    Command="{Binding DiagnoseCommand}" />
+            <Button Content="一键修复"
+                    Style="{StaticResource ActionButtonStyle}"
+                    Command="{Binding OneKeyRepairCommand}" />
+            <Button Content="刷新状态"
+                    Style="{StaticResource ActionButtonStyle}"
+                    Command="{Binding RefreshAllCommand}" />
+            <Button Content="复制报告"
+                    Style="{StaticResource ActionButtonStyle}"
+                    Command="{Binding CopyReportCommand}" />
+            <ProgressBar Width="120" Height="4" IsIndeterminate="True"
+                         VerticalAlignment="Center" Margin="4,0,12,8"
+                         Visibility="{Binding IsBusy, Converter={StaticResource TrueToVisibility}}" />
+            <TextBlock Text="{Binding StatusText}"
+                       VerticalAlignment="Center"
+                       Margin="0,0,0,8"
+                       Style="{DynamicResource MutedTextStyle}" />
+        </WrapPanel>
+
+        <TextBlock DockPanel.Dock="Top"
+                   Text="{Binding Message}"
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,8"
+                   Visibility="{Binding Message, Converter={StaticResource NonEmptyString}}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock" BasedOn="{StaticResource MutedTextStyle}">
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding HasError}" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <TabControl SelectedIndex="{Binding SelectedTabIndex}" Margin="0,4,0,0">
+            <!-- ==================== 诊断 ==================== -->
+            <TabItem Header="诊断">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,4,2,0">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                                    <Ellipse Style="{StaticResource OverviewDotStyle}"
+                                             Margin="0,6,14,0"
+                                             VerticalAlignment="Top" />
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding OverviewText}"
+                                                   FontSize="20"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{Binding OverviewHint}"
+                                                   Style="{DynamicResource MutedTextStyle}"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,6,0,0" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="18,0,0,0">
+                                    <TextBlock Text="{Binding HealthScore, StringFormat={}{0} / 100}"
+                                               Style="{StaticResource HeroNumberStyle}" />
+                                    <TextBlock Text="网络健康度"
+                                               HorizontalAlignment="Right"
+                                               Style="{DynamicResource MutedTextStyle}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Text="尚未诊断。点上方「一键诊断」开始检查。"
+                                   Style="{DynamicResource MutedTextStyle}"
+                                   Margin="2,4,0,8"
+                                   Visibility="{Binding Checks.Count, Converter={StaticResource NoItems}}" />
+
+                        <ItemsControl ItemsSource="{Binding Checks}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource SurfaceAltBrush}"
+                                            BorderBrush="{DynamicResource CardBorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="12,10"
+                                            Margin="0,0,0,6">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+
+                                            <Ellipse Grid.Column="0"
+                                                     Style="{StaticResource CheckStatusDotStyle}" />
+
+                                            <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                                <DockPanel>
+                                                    <TextBlock Text="{Binding Title}"
+                                                               FontSize="13"
+                                                               FontWeight="SemiBold"
+                                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                    <TextBlock Text="{Binding StatusText}"
+                                                               Style="{StaticResource CheckStatusTextStyle}"
+                                                               Margin="10,0,0,0" />
+                                                </DockPanel>
+                                                <TextBlock Text="{Binding Summary}"
+                                                           FontSize="12.5"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,4,0,0" />
+                                                <TextBlock Text="{Binding Detail}"
+                                                           Style="{DynamicResource MutedTextStyle}"
+                                                           TextWrapping="Wrap"
+                                                           Margin="0,3,0,0"
+                                                           Visibility="{Binding Detail, Converter={StaticResource NonEmptyString}}" />
+                                            </StackPanel>
+
+                                            <Button Grid.Column="2"
+                                                    Content="{Binding FixText}"
+                                                    VerticalAlignment="Center"
+                                                    Padding="12,5"
+                                                    Visibility="{Binding CanFix, Converter={StaticResource TrueToVisibility}}"
+                                                    Command="{Binding DataContext.FixCommand, ElementName=Root}"
+                                                    CommandParameter="{Binding FixId}" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ==================== 协议修复 ==================== -->
+            <TabItem Header="协议修复">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,4,2,0">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="网络协议栈" Style="{DynamicResource SectionTitleStyle}" />
+                                <TextBlock Style="{DynamicResource MutedTextStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0"
+                                           Text="Winsock / TCP-IP 损坏或残留的 LSP 会让系统「Wi-Fi 已连接但任何网页都打不开」。重置后需要重启电脑才能完全生效；这台电脑上如果有 VPN、加速器或抓包软件，重建后请重新安装。" />
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button Content="刷新 DNS 缓存"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Command="{Binding FixCommand}"
+                                            CommandParameter="flush-dns" />
+                                    <Button Content="重新注册 DNS"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Command="{Binding FixCommand}"
+                                            CommandParameter="register-dns" />
+                                    <Button Content="刷新地址租约"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Command="{Binding FixCommand}"
+                                            CommandParameter="renew-dhcp" />
+                                    <Button Content="重置 Winsock"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Command="{Binding ResetStackCommand}"
+                                            CommandParameter="winsock" />
+                                    <Button Content="重置 Winsock + TCP/IP"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Command="{Binding ResetStackCommand}"
+                                            CommandParameter="full" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <DockPanel Margin="0,0,0,6">
+                                    <TextBlock Text="本次操作输出" Style="{DynamicResource SectionTitleStyle}" />
+                                    <Button Content="清空"
+                                            HorizontalAlignment="Right"
+                                            Style="{StaticResource LinkButtonStyle}"
+                                            Command="{Binding ClearOutputCommand}" />
+                                </DockPanel>
+                                <TextBox Text="{Binding OutputText, Mode=OneWay}"
+                                         IsReadOnly="True"
+                                         AcceptsReturn="True"
+                                         TextWrapping="NoWrap"
+                                         Height="220"
+                                         FontFamily="Consolas"
+                                         VerticalScrollBarVisibility="Auto"
+                                         HorizontalScrollBarVisibility="Auto"
+                                         IsTabStop="False" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ==================== DNS 与 Hosts ==================== -->
+            <TabItem Header="DNS 与 Hosts">
+                <Grid Margin="0,4,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Border Grid.Column="0" Style="{StaticResource CardStyle}" Margin="0,0,6,0">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Top"
+                                       Text="当前解析服务器"
+                                       Style="{DynamicResource SectionTitleStyle}" />
+                            <TextBlock DockPanel.Dock="Top"
+                                       Style="{DynamicResource MutedTextStyle}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,8"
+                                       Text="解析失败或结果异常时，可切换到可信的公共 DNS；恢复自动会用 DHCP 下发的 DNS。" />
+
+                            <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                <TextBlock Text="应用到" Style="{DynamicResource MutedTextStyle}" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding Adapters}"
+                                          SelectedItem="{Binding SelectedAdapter, Mode=TwoWay}"
+                                          DisplayMemberPath="Name"
+                                          Margin="0,0,0,8" />
+                                <ComboBox ItemsSource="{Binding DnsPresets}"
+                                          SelectedItem="{Binding SelectedPreset, Mode=TwoWay}"
+                                          DisplayMemberPath="DisplayText"
+                                          Margin="0,0,0,8" />
+                                <WrapPanel>
+                                    <Button Content="应用公共 DNS"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Command="{Binding ApplyDnsPresetCommand}" />
+                                    <Button Content="恢复自动 DNS"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Command="{Binding RestoreAutoDnsCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+
+                            <DataGrid ItemsSource="{Binding DnsServers}"
+                                      IsReadOnly="True"
+                                      AutoGenerateColumns="False"
+                                      HeadersVisibility="Column"
+                                      GridLinesVisibility="Horizontal"
+                                      MinHeight="160">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="适配器" Binding="{Binding AdapterName}" Width="*" />
+                                    <DataGridTextColumn Header="DNS 服务器" Binding="{Binding ServersText}" Width="1.4*" />
+                                    <DataGridTextColumn Header="类型" Binding="{Binding KindText}" Width="110" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Border>
+
+                    <Border Grid.Column="1" Style="{StaticResource CardStyle}" Margin="6,0,0,0">
+                        <StackPanel>
+                            <TextBlock Text="Hosts 文件" Style="{DynamicResource SectionTitleStyle}" />
+                            <TextBlock Text="{Binding HostsSummary}"
+                                       FontSize="14"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,6,0,0" />
+                            <TextBlock Text="{Binding HostsDetail}"
+                                       Style="{DynamicResource MutedTextStyle}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0" />
+                            <TextBlock Text="{Binding HostsPath}"
+                                       Style="{DynamicResource MutedTextStyle}"
+                                       TextWrapping="Wrap"
+                                       FontFamily="Consolas"
+                                       Margin="0,8,0,0" />
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Content="清理可疑条目"
+                                        Style="{StaticResource ActionButtonStyle}"
+                                        Command="{Binding CleanHostsCommand}" />
+                                <Button Content="打开 Hosts"
+                                        Style="{StaticResource ActionButtonStyle}"
+                                        Command="{Binding OpenHostsFolderCommand}" />
+                                <Button Content="打开备份目录"
+                                        Style="{StaticResource ActionButtonStyle}"
+                                        Command="{Binding OpenBackupFolderCommand}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+            <!-- ==================== 代理 ==================== -->
+            <TabItem Header="代理">
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              Padding="0,4,2,0">
+                    <StackPanel>
+                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10">
+                            <StackPanel>
+                                <TextBlock Text="系统代理（WinINET）" Style="{DynamicResource SectionTitleStyle}" />
+                                <TextBlock Text="{Binding ProxySummary}"
+                                           FontSize="15"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,6,0,0" />
+                                <TextBlock Text="{Binding ProxyDetail}"
+                                           Style="{DynamicResource MutedTextStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,4,0,0" />
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button Content="关闭系统代理"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Command="{Binding ClearProxyCommand}" />
+                                    <Button Content="打开代理设置"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Command="{Binding OpenProxySettingsCommand}" />
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource CardStyle}">
+                            <StackPanel>
+                                <TextBlock Text="为什么会断网" Style="{DynamicResource SectionTitleStyle}" />
+                                <TextBlock Style="{DynamicResource MutedTextStyle}"
+                                           TextWrapping="Wrap"
+                                           Margin="0,6,0,0"
+                                           Text="很多人装过代理 / 加速器后，软件被卸载或没有正常退出，系统代理却仍然指向一个已经不监听的端口。浏览器会先尝试代理，等待超时后才回退，表现为「网络正常但网页打不开」。关闭系统代理会清除 ProxyEnable 与代理地址，并立即通知系统重新加载。" />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ==================== 适配器 ==================== -->
+            <TabItem Header="适配器">
+                <DockPanel Margin="0,4,0,0">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button Content="启用"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Command="{Binding EnableAdapterCommand}"
+                                CommandParameter="{Binding SelectedAdapter}" />
+                        <Button Content="禁用"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Command="{Binding DisableAdapterCommand}"
+                                CommandParameter="{Binding SelectedAdapter}" />
+                        <Button Content="重启网卡"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Command="{Binding RestartAdapterCommand}"
+                                CommandParameter="{Binding SelectedAdapter}" />
+                    </WrapPanel>
+
+                    <Border DockPanel.Dock="Bottom"
+                            Style="{StaticResource CardStyle}"
+                            Margin="0,10,0,0">
+                        <StackPanel>
+                            <TextBlock Text="连通性测试" Style="{DynamicResource SectionTitleStyle}" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <TextBox Width="260"
+                                         Margin="0,0,8,0"
+                                         Text="{Binding ConnectivityTarget, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="输入域名或 IP" />
+                                <Button Content="测试"
+                                        Style="{StaticResource ActionButtonStyle}"
+                                        Command="{Binding TestConnectivityCommand}" />
+                            </WrapPanel>
+                            <TextBlock Text="{Binding ConnectivityResult}"
+                                       Margin="0,8,0,0"
+                                       TextWrapping="Wrap"
+                                       Visibility="{Binding ConnectivityResult, Converter={StaticResource NonEmptyString}}">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock" BasedOn="{StaticResource MutedTextStyle}">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding ConnectivityStateKey}" Value="Ok">
+                                                <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding ConnectivityStateKey}" Value="Error">
+                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </StackPanel>
+                    </Border>
+
+                    <DataGrid ItemsSource="{Binding Adapters}"
+                              SelectedItem="{Binding SelectedAdapter, Mode=TwoWay}"
+                              IsReadOnly="True"
+                              AutoGenerateColumns="False"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="适配器" Binding="{Binding Name}" Width="1.4*" />
+                            <DataGridTextColumn Header="状态" Binding="{Binding EnabledText}" Width="70" />
+                            <DataGridTextColumn Header="连接" Binding="{Binding StatusText}" Width="80" />
+                            <DataGridTextColumn Header="IPv4" Binding="{Binding Ipv4Text}" Width="1.2*" />
+                            <DataGridTextColumn Header="网关" Binding="{Binding GatewayText}" Width="110" />
+                            <DataGridTextColumn Header="DNS" Binding="{Binding DnsText}" Width="1.3*" />
+                            <DataGridTextColumn Header="MAC" Binding="{Binding MacAddress}" Width="120" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+
+            <!-- ==================== 记录 ==================== -->
+            <TabItem Header="记录">
+                <DockPanel Margin="0,4,0,0">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button Content="打开备份目录"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Command="{Binding OpenBackupFolderCommand}" />
+                        <Button Content="清空记录"
+                                Style="{StaticResource ActionButtonStyle}"
+                                Command="{Binding ClearHistoryCommand}" />
+                        <TextBlock Text="{Binding ElevationText}"
+                                   VerticalAlignment="Center"
+                                   Margin="4,0,0,8"
+                                   Style="{DynamicResource MutedTextStyle}" />
+                    </WrapPanel>
+
+                    <DataGrid ItemsSource="{Binding History}"
+                              IsReadOnly="True"
+                              AutoGenerateColumns="False"
+                              HeadersVisibility="Column"
+                              GridLinesVisibility="Horizontal"
+                              SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="时间" Binding="{Binding TimeText}" Width="150" />
+                            <DataGridTextColumn Header="操作" Binding="{Binding Title}" Width="150" />
+                            <DataGridTextColumn Header="结果" Binding="{Binding StateText}" Width="60" />
+                            <DataGridTextColumn Header="说明" Binding="{Binding Summary}" Width="*" />
+                            <DataGridTextColumn Header="备份" Binding="{Binding BackupPath}" Width="1.4*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</UserControl>
