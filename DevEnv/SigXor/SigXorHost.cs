@@ -44,7 +44,6 @@ public sealed class SigXorHost : IDisposable
     private SigXorServiceView? _serviceView;
     private ISettingsSections? _sections;
     private UpdateWindow? _updateWindow;
-    private MainWindow? _browserWindow;
     private bool _disposed;
 
     public SigXorHost(Dispatcher dispatcher)
@@ -118,38 +117,6 @@ public sealed class SigXorHost : IDisposable
     {
         if (!IsInitialized) Initialize();
         _shellPreview?.ShowPreviewForPaths(paths);
-    }
-
-    /// <summary>打开文件浏览器窗口（目录导航 + 内嵌预览）。</summary>
-    public void ShowBrowser()
-    {
-        if (!IsInitialized) Initialize();
-        if (_browserWindow is not null)
-        {
-            try
-            {
-                Host.Infrastructure.CursorScreen.CenterIfHidden(_browserWindow);
-                _browserWindow.Show();
-                _browserWindow.Activate();
-                _browserWindow.WindowState = WindowState.Normal;
-                return;
-            }
-            catch (ArgumentException)
-            {
-                try { _browserWindow.Close(); } catch { }
-                _browserWindow = null;
-            }
-        }
-
-        var preview = new PreviewViewModel(_settings, _backup);
-        var vm = new MainViewModel(_settings, preview);
-        _browserWindow = new MainWindow();
-        _browserWindow.Initialize(vm, _settings);
-        _browserWindow.Closed += (_, _) => _browserWindow = null;
-        Host.Infrastructure.CursorScreen.Center(_browserWindow);
-        _browserWindow.Show();
-        _browserWindow.Activate();
-        _ = vm.InitializeAsync();
     }
 
     /// <summary>开始区域截图（拖动选区 → 工具条 → OCR / 取色 / 保存）。</summary>
@@ -281,7 +248,6 @@ public sealed class SigXorHost : IDisposable
 
         try { _generalView = null; _voiceView = null; _serviceView = null; _sections = null; } catch { }
         try { _updateWindow?.Close(); } catch { }
-        try { _browserWindow?.Close(); } catch { }
         try { _voiceService?.Dispose(); } catch { }
         try { _screenshotService?.Dispose(); } catch { }
         try { _shellPreview?.Dispose(); } catch { }

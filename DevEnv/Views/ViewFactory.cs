@@ -19,10 +19,10 @@ public static class ViewFactory
         _ => new PlaceholderView("未知页面", id),
     };
 
-    /// <summary>是否为启动器页签 id（tools / builtin）。</summary>
+    /// <summary>是否为启动器菜单路由 id（tools = 系统工具菜单，utility = 实用工具菜单，builtin = 内置工具页）。</summary>
     public static bool IsLauncherPage(string? id)
     {
         var normalized = id?.TrimStart('/').ToLowerInvariant();
-        return normalized is "tools" or "builtin";
+        return normalized is "tools" or "utility" or "builtin";
     }
 }

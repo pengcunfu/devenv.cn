@@ -23,6 +23,11 @@
   --brand-soft: rgba(13, 148, 136, 0.1);
   --accent: #f59e0b;
 
+  /* 版心：页头、页脚、首页、下载站、文档页共用同一宽度与左右留白，
+     保证 Header 的 logo 与下方正文左边缘对齐。改这里即可整体调整。 */
+  --container-max: 1280px;
+  --container-pad: 24px;
+
   --header-bg: rgba(255, 255, 255, 0.84);
   --hero-bg: linear-gradient(180deg, #f8fbfb 0%, #f4f8fb 55%, #f6f8fb 100%);
   --hero-grid-line: rgba(15, 23, 42, 0.045);
@@ -507,6 +512,10 @@ html[data-theme='dark'] .icon-moon {
 }
 
 @media (max-width: 720px) {
+  :root {
+    --container-pad: 16px;
+  }
+
   .markdown-body {
     font-size: 14.5px;
   }

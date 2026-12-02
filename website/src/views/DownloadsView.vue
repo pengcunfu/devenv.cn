@@ -281,9 +281,9 @@ function isActive(category: DownloadCategory | null): boolean {
 
 .downloads-container {
   width: 100%;
-  max-width: 1280px;
+  max-width: var(--container-max);
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 var(--container-pad);
 }
 
 /* ---- 顶部介绍区 ---- */
@@ -541,10 +541,6 @@ function isActive(category: DownloadCategory | null): boolean {
 }
 
 @media (max-width: 720px) {
-  .downloads-container {
-    padding: 0 16px;
-  }
-
   .downloads-hero {
     padding: 40px 0 28px;
   }

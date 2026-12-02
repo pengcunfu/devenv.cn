@@ -32,8 +32,6 @@ public static class HostCallbacks
     public static Action? OnOpenScreenshot { get; set; }
     /// <summary>打开模块设置窗口的指定页签（常规 / 语音与截屏 / 服务与模型）。</summary>
     public static Action<SettingsSection>? OnOpenSigXorSettings { get; set; }
-    /// <summary>打开文件浏览器窗口（目录导航 + 内嵌预览）。</summary>
-    public static Action? OnOpenSigXorBrowser { get; set; }
     /// <summary>打开模块更新窗口。</summary>
     public static Action? OnOpenSigXorUpdate { get; set; }
 }

@@ -15,12 +15,16 @@ public sealed class ShortcutService
     private const string WebKey = "WebAtomList";
     private const string LauncherLayoutKey = "LauncherLayout";
 
-    /// <summary>实用工具已迁到顶部菜单，系统工具页只保留 Windows 系统入口。</summary>
+    /// <summary>
+    /// 只从顶部菜单进入、不在系统工具分类里重复列出的条目：
+    /// 实用工具（JSON / Hosts / 图像 / 哈希 / 启动项）与 SigXor 模块工具。
+    /// </summary>
     private static readonly HashSet<string> MenuOnlyKeys = new(StringComparer.OrdinalIgnoreCase)
     {
+        // JSON / Hosts / 图像 / 哈希 在「实用工具」菜单里；启动项管理在「实用工具 → 系统维护」
         "json_formatter", "hosts_editor", "image_converter", "hash_calculator", "startup",
         // SigXor 模块的工具同样在顶部菜单里有入口，不在系统工具页重复列出
-        "file_preview", "sigxor_launcher", "sigxor_browser", "screenshot", "sigxor_settings",
+        "file_preview", "sigxor_launcher", "screenshot", "sigxor_settings",
     };
 
     private readonly DataStore _store;

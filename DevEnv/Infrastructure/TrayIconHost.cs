@@ -21,8 +21,6 @@ internal sealed class TrayIconHost : IDisposable
     public event Action? FilePreviewRequested;
     /// <summary>SigXor 模块：开始区域截图。</summary>
     public event Action? ScreenshotRequested;
-    /// <summary>SigXor 模块：打开文件浏览器窗口。</summary>
-    public event Action? SigXorBrowserRequested;
 
     public TrayIconHost(string text, System.Drawing.Icon? icon)
     {
@@ -38,7 +36,6 @@ internal sealed class TrayIconHost : IDisposable
         _menu.Items.Add("熔岩剪贴板", null, (_, _) => Raise(ClipboardRequested));
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add("文件快速预览…", null, (_, _) => Raise(FilePreviewRequested));
-        _menu.Items.Add("文件浏览器…", null, (_, _) => Raise(SigXorBrowserRequested));
         _menu.Items.Add("区域截图", null, (_, _) => Raise(ScreenshotRequested));
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add("退出", null, (_, _) => Raise(ExitRequested));

@@ -110,6 +110,9 @@ public static class ShortcutLauncherProbe
             Check("菜单栏含设置入口",
                 window.SettingsMenuItem.Header?.ToString()?.Contains("设置") == true,
                 $"Header={window.SettingsMenuItem.Header}");
+            Check("菜单栏含实用工具入口（按用途分组）",
+                window.UtilityToolsMenuItem.Header?.ToString()?.Contains("实用工具") == true,
+                $"Header={window.UtilityToolsMenuItem.Header}");
             Check("菜单栏含帮助入口",
                 window.MainMenu.Items.OfType<MenuItem>()
                     .Any(item => item.Header?.ToString()?.Contains("帮助") == true));
@@ -142,6 +145,27 @@ public static class ShortcutLauncherProbe
                 ReferenceEquals(window.SystemToolsMenuItem.ItemsSource, vm.SystemToolMenus),
                 "SystemToolsMenuItem.ItemsSource 与 SystemToolMenus 不是同一集合");
 
+            // 实用工具也已移出内容区，只出现在顶部「实用工具」菜单里
+            Check("实用工具全部进入顶部菜单",
+                vm.UtilityToolMenus.Count == 3
+                && vm.UtilityToolMenus.All(section =>
+                    !string.IsNullOrWhiteSpace(section.Title)
+                    && section.Entries.Count > 0
+                    && section.Entries.All(entry => entry.Kind == ShortcutKind.InternalTool)),
+                $"menus={string.Join(", ", vm.UtilityToolMenus.Select(s => s.Title))}");
+            var utilityEntries = vm.UtilityToolMenus.SelectMany(section => section.Entries).ToList();
+            Check("实用工具菜单按用途分组且不重复",
+                utilityEntries.Count > 0
+                && utilityEntries.Select(entry => entry.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count()
+                    == utilityEntries.Count,
+                $"共 {utilityEntries.Count} 项");
+            Check("实用工具叶子项都带彩色图标",
+                utilityEntries.All(entry => entry.HasToolBadge && !entry.ShowsKindGlyph),
+                $"缺图标 {utilityEntries.Count(e => !e.HasToolBadge)} 项");
+            Check("菜单栏已绑定实用工具菜单",
+                ReferenceEquals(window.UtilityToolsMenuItem.ItemsSource, vm.UtilityToolMenus),
+                "UtilityToolsMenuItem.ItemsSource 与 UtilityToolMenus 不是同一集合");
+
             // 菜单必须真的能点开，并且分类 / 叶子项都生成了容器。
             // 探针窗口不抢焦点；如果当前前台另有窗口，WPF 不允许弹层，记为 SKIP 而不是失败。
             window.UpdateLayout();
@@ -172,6 +196,35 @@ public static class ShortcutLauncherProbe
                     $"SKIP  系统工具菜单弹层（探针窗口未获得前台，items={window.SystemToolsMenuItem.Items.Count}）");
             }
 
+            // 实用工具菜单同样要能展开：分类子菜单 + 叶子项带条目数据
+            window.CloseMenusForProbe();
+            Pump();
+            window.Activate();
+            Pump();
+            window.UtilityToolsMenuItem.IsSubmenuOpen = true;
+            Pump();
+            var utilityGroupItem = window.UtilityToolsMenuItem.IsSubmenuOpen
+                ? window.UtilityToolsMenuItem.ItemContainerGenerator.ContainerFromIndex(0) as MenuItem
+                : null;
+            if (utilityGroupItem is not null)
+            {
+                utilityGroupItem.IsSubmenuOpen = true;
+                Pump();
+                var utilityLeaf = utilityGroupItem.ItemContainerGenerator.ContainerFromIndex(0) as MenuItem;
+                Check("实用工具菜单可展开并生成分类项与叶子项",
+                    utilityLeaf is { DataContext: LauncherEntry },
+                    utilityLeaf is null ? "叶子容器为 null" : $"Header={utilityLeaf.Header?.GetType().Name ?? "null"}");
+            }
+            else if (window.UtilityToolsMenuItem.IsSubmenuOpen)
+            {
+                Check("实用工具菜单可展开并生成分类项", false, "分类容器为 null");
+            }
+            else
+            {
+                report.AppendLine(
+                    $"SKIP  实用工具菜单弹层（探针窗口未获得前台，items={window.UtilityToolsMenuItem.Items.Count}）");
+            }
+
             window.CloseMenusForProbe();
             Pump();
             Check("内置工具分类网格已生成容器",
@@ -181,11 +234,16 @@ public static class ShortcutLauncherProbe
 
             vm.SelectedPage = 4;
             Pump();
-            Check("内置工具页载入宿主工具目录",
+            Check("内置工具页只含环境 / 监控 / 窗口入口",
                 vm.IsBuiltinToolsPage
-                && vm.VisibleEntries.Count == ToolWindowHost.ToolIds.Count + 3 // 另含翻译 / 剪贴板 / 文件浏览器
-                && vm.VisibleEntries.All(e => e.Kind == ShortcutKind.InternalTool),
-                $"共 {vm.VisibleEntries.Count} 项");
+                && vm.VisibleEntries.Count > 0
+                && vm.VisibleEntries.All(e => e.Kind == ShortcutKind.InternalTool)
+                && vm.VisibleEntries.All(e => e.Category is "环境" or "监控" or "窗口入口"),
+                $"共 {vm.VisibleEntries.Count} 项：{string.Join(" / ", vm.VisibleEntries.Select(e => e.Key))}");
+            Check("内置工具页不再包含实用工具",
+                vm.VisibleEntries.All(e => e.Category != "实用工具")
+                && utilityEntries.All(u => vm.VisibleEntries.All(e => e.Key != u.Key)),
+                string.Join(" / ", vm.VisibleEntries.Select(e => e.Key)));
             Check("内置工具都带彩色图标",
                 vm.VisibleEntries.All(e => e.HasToolBadge && !e.ShowsKindGlyph),
                 $"缺图标 {vm.VisibleEntries.Count(e => !e.HasToolBadge)} 项");
@@ -200,8 +258,9 @@ public static class ShortcutLauncherProbe
             Pump();
             Check("内置工具按分类标签展示",
                 vm.ShowsToolSections
-                && vm.ToolSections.Count >= 4
-                && vm.ToolSections.Any(section => section.Title == "窗口入口"),
+                && vm.ToolSections.Count == 3
+                && vm.ToolSections.Any(section => section.Title == "窗口入口")
+                && vm.ToolSections.All(section => section.Title != "实用工具"),
                 $"sections={string.Join(", ", vm.ToolSections.Select(s => s.Title))}");
 
             window.ShowPage("tools");
@@ -222,6 +281,20 @@ public static class ShortcutLauncherProbe
             Pump();
             Check("DEVENV_START_PAGE=builtin 切到内置工具页签",
                 vm.SelectedPage == 4 && vm.IsBuiltinToolsPage && !vm.IsInsideGroup && !vm.IsSearching);
+
+            window.ShowPage("utility");
+            WaitUntil(() => !vm.IsShortcutDataLoading && vm.UtilityToolMenus.Count > 0, 15_000);
+            WaitUntil(() => window.UtilityToolsMenuItem.IsSubmenuOpen, 2_000);
+            Pump();
+            if (window.UtilityToolsMenuItem.IsSubmenuOpen)
+                report.AppendLine("OK    DEVENV_START_PAGE=utility 展开实用工具菜单");
+            else
+                report.AppendLine("SKIP  utility 路由菜单展开（探针窗口未获得前台）");
+
+            window.CloseMenusForProbe();
+            window.ShowPage("builtin");
+            WaitUntil(() => !vm.IsShortcutDataLoading, 15_000);
+            Pump();
             Check("ShowPage 可见时安装窗口外点击监听", window.IsOutsideClickHookInstalled);
 
             Check("启动器允许最大化与最小化",

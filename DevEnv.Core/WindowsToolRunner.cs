@@ -14,7 +14,6 @@ public static class WindowsToolRunner
         ("computer", "计算机管理", "系统管理", "综合系统管理工具"),
         ("server", "服务", "系统管理", "在内置服务监控页管理 Windows 系统服务"),
         ("config", "系统配置", "系统管理", "配置系统启动和服务"),
-        ("startup", "启动项管理", "系统管理", "管理开机启动项、服务与计划任务"),
         ("regedit", "注册表", "系统管理", "编辑 Windows 注册表"),
         ("env", "环境变量", "系统管理", "管理系统环境变量"),
         ("device", "设备管理器", "硬件与设备", "管理硬件设备和驱动"),
@@ -33,7 +32,6 @@ public static class WindowsToolRunner
         ("planned_task", "计划任务", "性能与监控", "管理系统定时任务"),
         // SigXor 模块并入后新增的文件与截图类工具
         ("file_preview", "文件快速预览", "文件与截图", "预览文档、图片、代码、压缩包等文件内容"),
-        ("sigxor_browser", "文件浏览器", "文件与截图", "浏览目录并在内嵌面板中预览文件"),
         ("screenshot", "区域截图", "文件与截图", "截取屏幕区域，可提取文字或取色"),
         ("sigxor_settings", "语音与截屏设置", "文件与截图", "配置语音输入、OCR 模型与截图行为"),
     ];
@@ -79,15 +77,9 @@ public static class WindowsToolRunner
                 case "hash_calculator":
                     HostCallbacks.OnActivateTab?.Invoke("tools/hash");
                     break;
-                case "startup":
-                    HostCallbacks.OnActivateTab?.Invoke("tools/startup");
-                    break;
                 // SigXor 模块：走 HostCallbacks 回到宿主，由宿主调模块能力
                 case "file_preview":
                     HostCallbacks.OnOpenFilePreview?.Invoke();
-                    break;
-                case "sigxor_browser":
-                    HostCallbacks.OnOpenSigXorBrowser?.Invoke();
                     break;
                 case "screenshot":
                     HostCallbacks.OnOpenScreenshot?.Invoke();

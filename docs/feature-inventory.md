@@ -52,7 +52,7 @@
 | 开发环境 | 4 | `DevEnvService` | 开发环境页 | ✅ |
 | 熔岩翻译 | 4 | `TranslatorService` | 翻译入口页 / 设置页 | ✅ |
 | 启动项 | 3 | `StartupService` | 启动项管理页 | ✅ |
-| 实用工具 | 6 | `UtilityService` | JSON / Hosts / 哈希 / 图像 四页 | ✅ |
+| 实用工具 | 6 | `UtilityService` | 启动器顶部「实用工具」菜单（JSON / Hosts / 哈希 / 图像 等工具窗） | ✅ |
 | 自更新 | 4 | `UpdateService` | 设置页 | ✅ |
 | 媒体（图片） | 1 | 改为 `ClipboardEntryView.ImageFullPath` 直接给本地路径 | 剪贴板窗 | ✅ 取代 |
 | **合计** | **91** | 12 个服务类 | 16 个页面 | ✅ |

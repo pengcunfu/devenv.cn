@@ -202,9 +202,9 @@ async function onArticleClick(event: MouseEvent): Promise<void> {
   grid-template-columns: 232px minmax(0, 1fr) 212px;
   gap: 40px;
   width: 100%;
-  max-width: 1420px;
+  max-width: var(--container-max);
   margin: 0 auto;
-  padding: 34px 24px 80px;
+  padding: 34px var(--container-pad) 80px;
 }
 
 .docs-content {
@@ -337,7 +337,7 @@ async function onArticleClick(event: MouseEvent): Promise<void> {
 @media (max-width: 960px) {
   .docs-shell {
     grid-template-columns: minmax(0, 1fr);
-    padding: 24px 20px 64px;
+    padding: 24px var(--container-pad) 64px;
   }
 
   .docs-dir-toggle {

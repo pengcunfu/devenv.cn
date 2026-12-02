@@ -164,12 +164,15 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
 
     /// <summary>内置工具的分类排序。</summary>
     private static readonly string[] BuiltinCategoryOrder =
-        ["环境", "监控", "窗口入口", "实用工具"];
+        ["环境", "监控", "窗口入口"];
 
-    /// <summary>内置工具里直接唤回宿主窗口的三个入口 key。</summary>
+    /// <summary>顶部「实用工具」菜单的分类排序。</summary>
+    private static readonly string[] UtilityCategoryOrder =
+        ["文本与编码", "文件与图像", "系统维护"];
+
+    /// <summary>内置工具里直接唤回宿主窗口的两个入口 key。</summary>
     private const string TranslatorKey = "translator";
     private const string ClipboardKey = "clipboard";
-    private const string BrowserKey = "browser";
 
     /// <summary>宿主内置工具：tool id、显示名、分类、说明、彩色图标字形与底色。</summary>
     private static readonly (string Key, string Name, string Category, string Description, string Glyph, string Color)[]
@@ -184,21 +187,29 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         ("speed", "网络测速", "监控", "延迟、下载与上传测速", "\uE9A6", "#CA8A04"),
         (TranslatorKey, "熔岩翻译", "窗口入口", "翻译剪贴板文本", "\uE774", "#EA580C"),
         (ClipboardKey, "熔岩剪贴板", "窗口入口", "剪贴板历史与图片", "\uE8C8", "#7C3AED"),
-        (BrowserKey, "文件浏览器", "窗口入口", "目录导航与内嵌预览", "\uE8B7", "#D97706"),
-        ("json", "JSON 格式化器", "实用工具", "格式化与校验 JSON", "\uE943", "#0891B2"),
-        ("hosts", "Hosts 文件编辑器", "实用工具", "编辑系统 hosts 解析记录", "\uE968", "#DC2626"),
-        ("image", "图像格式转换器", "实用工具", "图像格式转换与压缩", "\uE91B", "#16A34A"),
-        ("hash", "文件哈希计算器", "实用工具", "计算文件校验值", "\uE8EF", "#475569"),
-        ("codec", "编码工具箱", "实用工具", "编解码 / 加解密 / 哈希 / 时间", "\uE8F1", "#4F46E5"),
-        ("file-tools", "文件解锁与粉碎", "实用工具", "解除占用与安全粉碎", "\uE785", "#0369A1"),
-        ("disk-cleaner", "C 盘清理", "实用工具", "清理临时文件与系统缓存", "\uE74D", "#65A30D"),
-        ("startup", "启动项管理", "实用工具", "查看与管理开机启动项", "\uE7E8", "#CA8A04"),
-        ("context-menu", "右键菜单管理", "实用工具", "自定义资源管理器右键菜单", "\uE700", "#6B7280"),
-        ("regex", "正则测试器", "实用工具", "校验表达式与捕获组", "\uE8B6", "#0EA5E9"),
-        ("text-diff", "文本对比", "实用工具", "逐行比较两段文本", "\uE8A9", "#7C3AED"),
-        ("batch-rename", "批量重命名", "实用工具", "按规则批量修改文件名", "\uE8AC", "#B45309"),
-        ("color", "颜色工具", "实用工具", "HEX / RGB / HSL 互转", "\uE790", "#DB2777"),
-        ("sysinfo", "系统信息", "实用工具", "查看硬件与系统快照", "\uE770", "#0F766E"),
+    ];
+
+    /// <summary>
+    /// 顶部「实用工具」菜单的工具项：tool id、显示名、用途分类、说明、彩色图标字形与底色。
+    /// 这些工具不再出现在内容区的内置工具网格里，只从菜单栏进入。
+    /// </summary>
+    private static readonly (string Key, string Name, string Category, string Description, string Glyph, string Color)[]
+        UtilityToolDefinitions =
+    [
+        ("json", "JSON 格式化器", "文本与编码", "格式化与校验 JSON", "\uE943", "#0891B2"),
+        ("codec", "编码工具箱", "文本与编码", "编解码 / 加解密 / 哈希 / 时间", "\uE8F1", "#4F46E5"),
+        ("regex", "正则测试器", "文本与编码", "校验表达式与捕获组", "\uE8B6", "#0EA5E9"),
+        ("text-diff", "文本对比", "文本与编码", "逐行比较两段文本", "\uE8A9", "#7C3AED"),
+        ("image", "图像格式转换器", "文件与图像", "图像格式转换与压缩", "\uE91B", "#16A34A"),
+        ("hash", "文件哈希计算器", "文件与图像", "计算文件校验值", "\uE8EF", "#475569"),
+        ("file-tools", "文件解锁与粉碎", "文件与图像", "解除占用与安全粉碎", "\uE785", "#0369A1"),
+        ("batch-rename", "批量重命名", "文件与图像", "按规则批量修改文件名", "\uE8AC", "#B45309"),
+        ("color", "颜色工具", "文件与图像", "HEX / RGB / HSL 互转", "\uE790", "#DB2777"),
+        ("hosts", "Hosts 文件编辑器", "系统维护", "编辑系统 hosts 解析记录", "\uE968", "#DC2626"),
+        ("disk-cleaner", "C 盘清理", "系统维护", "清理临时文件与系统缓存", "\uE74D", "#65A30D"),
+        ("startup", "启动项管理", "系统维护", "查看与管理开机启动项", "\uE7E8", "#CA8A04"),
+        ("context-menu", "右键菜单管理", "系统维护", "自定义资源管理器右键菜单", "\uE700", "#6B7280"),
+        ("sysinfo", "系统信息", "系统维护", "查看硬件与系统快照", "\uE770", "#0F766E"),
     ];
 
     /// <summary>固定色值转成冻结的画刷，避免每次绑定都新建一遍。</summary>
@@ -217,6 +228,7 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
     private List<LauncherEntry> _webs = [];
     private List<LauncherEntry> _tools = [];
     private List<LauncherEntry> _builtinTools = [];
+    private List<LauncherEntry> _utilityTools = [];
     private List<LauncherEntry> _allItems = [];
     private List<LauncherEntry>[] _pageTiles = [[], [], []];
     private LauncherLayout _layout = new();
@@ -293,6 +305,9 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
 
     /// <summary>系统工具菜单栏：每个分类一个子菜单，叶子项是具体工具。</summary>
     public ObservableCollection<LauncherSection> SystemToolMenus { get; } = [];
+
+    /// <summary>顶部「实用工具」菜单：每个用途分类一个子菜单，叶子项是具体工具。</summary>
+    public ObservableCollection<LauncherSection> UtilityToolMenus { get; } = [];
 
     /// <summary>
     /// 系统工具与内置工具在非搜索态用「分类标签 + 图标」布局；
@@ -593,6 +608,23 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
                 .ToList()
             : [];
 
+        // 实用工具只出现在顶部菜单里，不再进内容区网格
+        var utilityTools = needsTools
+            ? UtilityToolDefinitions
+                .Select((item, index) => new LauncherEntry
+                {
+                    Kind = ShortcutKind.InternalTool,
+                    Index = index,
+                    Key = item.Key,
+                    Name = item.Name,
+                    Category = item.Category,
+                    TargetPath = item.Description,
+                    IconGlyph = item.Glyph,
+                    IconBrush = CreateBadgeBrush(item.Color),
+                })
+                .ToList()
+            : [];
+
 
         // 开始菜单窗口只做投影与隐藏判定，不需要分组布局
         var needsLayout = needsShortcuts && !isStartMenuWindow;
@@ -609,7 +641,8 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
             ]);
         }
 
-        return new ShortcutReloadPayload(apps, folders, webs, tools, builtinTools, layout, quickAccess);
+        return new ShortcutReloadPayload(
+            apps, folders, webs, tools, builtinTools, utilityTools, layout, quickAccess);
     }
 
     private void ApplyShortcutPayload(ShortcutReloadPayload payload)
@@ -623,14 +656,17 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         _webs = payload.Webs;
         _tools = payload.Tools;
         _builtinTools = payload.BuiltinTools;
+        _utilityTools = payload.UtilityTools;
 
-        foreach (var entry in _apps.Concat(_folders).Concat(_webs).Concat(_tools).Concat(_builtinTools))
+        foreach (var entry in _apps.Concat(_folders).Concat(_webs)
+                     .Concat(_tools).Concat(_builtinTools).Concat(_utilityTools))
             _itemsByKey[entry.Key] = entry;
 
         _layout = payload.Layout;
         RebuildTiles();
         RebuildAllItems();
         RebuildSystemToolMenus();
+        RebuildUtilityToolMenus();
 
         // 快速访问带来的增删只在底部提示一次；纯补标记不打扰用户
         if (payload.QuickAccess is { Succeeded: true } qa && qa.Imported + qa.Removed > 0)
@@ -653,6 +689,7 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         List<LauncherEntry> Webs,
         List<LauncherEntry> Tools,
         List<LauncherEntry> BuiltinTools,
+        List<LauncherEntry> UtilityTools,
         LauncherLayout Layout,
         QuickAccessSyncResult? QuickAccess);
 
@@ -671,7 +708,7 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
                 .Where(entry => !entry.IsGroup)
                 .Concat(_startMenuTiles.Where(entry => entry.IsGroup).SelectMany(entry => entry.GroupItems))
                 .ToList(),
-            _ => _tools.Concat(_builtinTools).ToList(),
+            _ => _tools.Concat(_builtinTools).Concat(_utilityTools).ToList(),
         };
     }
 
@@ -1070,6 +1107,14 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         SystemToolMenus.Clear();
         foreach (var section in BuildSections(_tools, ToolCategoryOrder))
             SystemToolMenus.Add(section);
+    }
+
+    /// <summary>实用工具收进顶部菜单：按用途分类排序，每个分类一个子菜单。</summary>
+    private void RebuildUtilityToolMenus()
+    {
+        UtilityToolMenus.Clear();
+        foreach (var section in BuildSections(_utilityTools, UtilityCategoryOrder))
+            UtilityToolMenus.Add(section);
     }
 
     /// <summary>把内置工具按 Category 拆成「标签 + 图标」区块；搜索 / 其它页签清空。</summary>
@@ -1471,7 +1516,6 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
             {
                 TranslatorKey => RunTranslator(),
                 ClipboardKey => RunClipboard(),
-                BrowserKey => RunBrowser(),
                 _ => ToolWindowHost.Open(entry.Key),
             },
             _ => CoreServices.Shortcuts.RunApp(entry.Index),
@@ -1749,16 +1793,6 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
             return OperationResult.Fail("剪贴板窗暂不可用");
 
         show(true);
-        return OperationResult.Success();
-    }
-
-    /// <summary>打开 SigXor 文件浏览器（目录导航 + 内嵌预览）。</summary>
-    private static OperationResult RunBrowser()
-    {
-        if (HostCallbacks.OnOpenSigXorBrowser is not { } show)
-            return OperationResult.Fail("文件浏览器暂不可用");
-
-        show();
         return OperationResult.Success();
     }
 }

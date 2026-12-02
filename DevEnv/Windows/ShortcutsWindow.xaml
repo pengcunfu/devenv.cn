@@ -15,9 +15,10 @@
         PreviewKeyDown="OnPreviewKeyDown"
         StateChanged="OnWindowStateChanged"
         Deactivated="OnDeactivated">
-    <!-- 启动器（主窗口）：顶部菜单栏放系统工具、设置与帮助，内容区是内置工具分类网格，
+    <!-- 启动器（主窗口）：顶部菜单栏放系统工具、实用工具、设置与帮助，内容区是内置工具分类网格，
          底部新增任务条承载工具总数等状态信息。
          本地应用 / 文件夹 / 网站 / 开始菜单的快捷方式界面已移除。
+         实用工具只从顶部菜单进入，不再出现在内容区网格里。
          使用 Windows 默认窗口边框与标题栏，默认 960 × 680 DIP、在工作区内居中。 -->
     <Window.DataContext>
         <vm:ShortcutLauncherViewModel />
@@ -31,7 +32,8 @@
                 <ResourceDictionary Source="/DevEnv;component/Themes/Launcher.Light.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- 系统工具叶子项（DataContext 是 LauncherEntry）：图标 + 名称。
+            <!-- 系统工具 / 实用工具叶子项（DataContext 是 LauncherEntry）：图标 + 名称。
+                 系统工具用资源图片图标，实用工具用彩色圆角底 + 白色字形，与内容区网格一致。
                  菜单沿用应用默认的 Windows 风格样式，不自定义外观。
                  必须先于使用它的分组样式定义，StaticResource 不支持向前引用。 -->
             <Style x:Key="SystemToolLeafMenuItem"
@@ -49,6 +51,18 @@
                                        Stretch="Uniform"
                                        RenderOptions.BitmapScalingMode="HighQuality"
                                        Visibility="{Binding HasIcon, Converter={StaticResource TrueToVisibility}}" />
+                                <Border Width="16"
+                                        Height="16"
+                                        CornerRadius="4"
+                                        Background="{Binding IconBrush}"
+                                        Visibility="{Binding HasToolBadge, Converter={StaticResource TrueToVisibility}}">
+                                    <TextBlock Text="{Binding IconGlyph}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               FontFamily="Segoe MDL2 Assets"
+                                               FontSize="9"
+                                               Foreground="{DynamicResource LauncherBadgeGlyphBrush}" />
+                                </Border>
                                 <TextBlock Margin="8,0,0,0"
                                            VerticalAlignment="Center"
                                            Text="{Binding Name}" />
@@ -59,7 +73,7 @@
                 <EventSetter Event="Click" Handler="OnSystemToolMenuClick" />
             </Style>
 
-            <!-- 系统工具菜单：分类子菜单（DataContext 是 LauncherSection） -->
+            <!-- 系统工具 / 实用工具菜单：分类子菜单（DataContext 是 LauncherSection） -->
             <Style x:Key="SystemToolGroupMenuItem"
                    TargetType="MenuItem"
                    BasedOn="{StaticResource {x:Type MenuItem}}">
@@ -77,7 +91,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- 顶部菜单栏：全部系统工具按分类收进「系统工具」，外观交给应用默认菜单样式 -->
+        <!-- 顶部菜单栏：「系统工具」「实用工具」按分类收进子菜单，外观交给应用默认菜单样式 -->
         <Menu x:Name="MainMenu"
               Grid.Row="0"
               VerticalAlignment="Center">
@@ -85,6 +99,11 @@
                       Header="系统工具(_S)"
                       Style="{StaticResource TopLevelMenuItemStyle}"
                       ItemsSource="{Binding SystemToolMenus}"
+                      ItemContainerStyle="{StaticResource SystemToolGroupMenuItem}" />
+            <MenuItem x:Name="UtilityToolsMenuItem"
+                      Header="实用工具(_U)"
+                      Style="{StaticResource TopLevelMenuItemStyle}"
+                      ItemsSource="{Binding UtilityToolMenus}"
                       ItemContainerStyle="{StaticResource SystemToolGroupMenuItem}" />
             <MenuItem x:Name="SettingsMenuItem"
                       Header="设置(_O)"

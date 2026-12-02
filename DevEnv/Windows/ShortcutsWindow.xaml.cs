@@ -45,17 +45,23 @@ public partial class ShortcutsWindow : Window
     /// <summary>DEVENV_START_PAGE=tools：数据落定后自动展开「系统工具」菜单。</summary>
     private bool _openSystemToolsMenuPending;
 
+    /// <summary>DEVENV_START_PAGE=utility：数据落定后自动展开「实用工具」菜单。</summary>
+    private bool _openUtilityToolsMenuPending;
+
     public ShortcutsWindow()
     {
         InitializeComponent();
         ApplySystemColorScheme();
 
         ViewModel.SystemToolMenus.CollectionChanged += (_, _) => TryOpenSystemToolsMenu();
+        ViewModel.UtilityToolMenus.CollectionChanged += (_, _) => TryOpenUtilityToolsMenu();
 
         // 菜单弹出层在窗口外：打开期间要压制「点窗口外 / 失焦就收起」，
         // 否则点第一下菜单项就会把启动器藏起来（和右键菜单同一处理）。
         SystemToolsMenuItem.SubmenuOpened += (_, _) => _menuOpen = true;
         SystemToolsMenuItem.SubmenuClosed += (_, _) => _menuOpen = false;
+        UtilityToolsMenuItem.SubmenuOpened += (_, _) => _menuOpen = true;
+        UtilityToolsMenuItem.SubmenuClosed += (_, _) => _menuOpen = false;
 
         // 卡片模板放在共用 ResourceDictionary 里，事件统一挂在网格上靠冒泡处理
         SectionGrid.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnEntryClick));
@@ -203,9 +209,10 @@ public partial class ShortcutsWindow : Window
         if (!string.IsNullOrWhiteSpace(pageId))
             ViewModel.SelectedPage = NormalizePageId(pageId);
 
-        // tools 路由不再有页签可切，改为展开顶部「系统工具」菜单
-        _openSystemToolsMenuPending = string.Equals(
-            pageId?.Trim().TrimStart('/'), "tools", StringComparison.OrdinalIgnoreCase);
+        // tools 路由不再有页签可切，改为展开顶部「系统工具」菜单；utility 同理展开「实用工具」
+        var route = pageId?.Trim().TrimStart('/');
+        _openSystemToolsMenuPending = string.Equals(route, "tools", StringComparison.OrdinalIgnoreCase);
+        _openUtilityToolsMenuPending = string.Equals(route, "utility", StringComparison.OrdinalIgnoreCase);
 
         if (!IsVisible)
         {
@@ -222,6 +229,7 @@ public partial class ShortcutsWindow : Window
         _shownAtUtc = DateTime.UtcNow;
         BringToForeground();
         TryOpenSystemToolsMenu();
+        TryOpenUtilityToolsMenu();
     }
 
     /// <summary>数据落定且窗口可见后展开系统工具菜单；WPF 弹出菜单挂在窗口上，隐藏时打不开。</summary>
@@ -232,6 +240,17 @@ public partial class ShortcutsWindow : Window
 
         _openSystemToolsMenuPending = false;
         SystemToolsMenuItem.IsSubmenuOpen = true;
+        return true;
+    }
+
+    /// <summary>数据落定且窗口可见后展开实用工具菜单。</summary>
+    private bool TryOpenUtilityToolsMenu()
+    {
+        if (!_openUtilityToolsMenuPending || ViewModel.UtilityToolMenus.Count == 0 || !IsVisible)
+            return false;
+
+        _openUtilityToolsMenuPending = false;
+        UtilityToolsMenuItem.IsSubmenuOpen = true;
         return true;
     }
 
@@ -294,6 +313,7 @@ public partial class ShortcutsWindow : Window
     internal void CloseMenusForProbe()
     {
         SystemToolsMenuItem.IsSubmenuOpen = false;
+        UtilityToolsMenuItem.IsSubmenuOpen = false;
         if (Root.ContextMenu is { IsOpen: true } menu)
             menu.IsOpen = false;
         _menuOpen = false;

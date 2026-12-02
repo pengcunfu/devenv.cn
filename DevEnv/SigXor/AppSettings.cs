@@ -1,11 +1,8 @@
-using DevEnv.Core.Services;
-
 namespace DevEnv.Host.SigXor;
 
 /// <summary>应用设置（持久化到 Documents/FNSoftware/SigXor/settings.json）。</summary>
 public sealed class AppSettings
 {
-    public string? LastDirectory { get; set; }
     public string TextFontFamily { get; set; } = "Consolas";
     public double TextFontSize { get; set; } = 13;
     public double HexFontSize { get; set; } = 14;
@@ -15,10 +12,6 @@ public sealed class AppSettings
     public bool AutoStartEnabled { get; set; } = true;
     public bool CheckUpdatesOnStartup { get; set; } = true;
     public bool TrayHintShown { get; set; }
-    /// <summary>文件浏览器默认尺寸与启动器 / 空格预览一致。</summary>
-    public double WindowWidth { get; set; } = LauncherGeometry.Width;
-    public double WindowHeight { get; set; } = LauncherGeometry.Height;
-    public bool WindowMaximized { get; set; }
 
     public VoiceSettings Voice { get; set; } = new();
     public CaptureSettings Capture { get; set; } = new();

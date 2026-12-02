@@ -194,7 +194,7 @@ public partial class App : System.Windows.Application
         _tray.ClipboardRequested += () => Dispatcher.InvokeAsync(() => ShowClipboardWindow(true));
         _tray.ExitRequested += ExitApp;
 
-        // SigXor 模块：文件快速预览 / 语音输入 / 区域截图 OCR 取色 / 文件浏览器
+        // SigXor 模块：文件快速预览 / 语音输入 / 区域截图 OCR 取色
         _sigXor = new SigXorHost(Dispatcher);
         _sigXor.NotificationRequested += (title, message) =>
             Dispatcher.BeginInvoke(new Action(() => _tray?.ShowBalloon(message, Forms.ToolTipIcon.Info)));
@@ -205,7 +205,6 @@ public partial class App : System.Windows.Application
 
         _tray.FilePreviewRequested += () => Dispatcher.InvokeAsync(() => ShowFilePreviewDialog());
         _tray.ScreenshotRequested += () => Dispatcher.InvokeAsync(() => _sigXor?.StartCapture());
-        _tray.SigXorBrowserRequested += () => Dispatcher.InvokeAsync(() => _sigXor?.ShowBrowser());
 
         // 首次启动就带了文件路径：直接弹预览浮窗
         if (fileArgs.Length > 0)
@@ -727,7 +726,6 @@ public partial class App : System.Windows.Application
         HostCallbacks.OnOpenFilePreview += () => Dispatcher.BeginInvoke(new Action(ShowFilePreviewDialog));
         HostCallbacks.OnOpenScreenshot += () => Dispatcher.BeginInvoke(new Action(() => _sigXor?.StartCapture()));
         HostCallbacks.OnOpenSigXorSettings += section => Dispatcher.BeginInvoke(new Action(() => OpenSigXorSettingsTab(section)));
-        HostCallbacks.OnOpenSigXorBrowser += () => Dispatcher.BeginInvoke(new Action(() => _sigXor?.ShowBrowser()));
         HostCallbacks.OnOpenSigXorUpdate += () => Dispatcher.BeginInvoke(new Action(() => _sigXor?.OpenUpdateWindow()));
     }
 

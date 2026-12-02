@@ -61,7 +61,7 @@ ARGS   ?=
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help build run test publish package verify release docs deploy-docs clean
+.PHONY: help build run test publish package verify release web deploy-web clean
 
 help:
 	@echo "DevEnv - available commands"
@@ -74,8 +74,8 @@ help:
 	@echo "  make package      App zip + component zips + latest.json -> $(RELEASE_DIR)/"
 	@echo "  make verify       Check VERSION / DevEnv.csproj / CHANGELOG agree"
 	@echo "  make release      verify, then tag v<VER> and push (starts the CI release)"
-	@echo "  make docs         Vite dev server for website/ (npm install on first run)"
-	@echo "  make deploy-docs  Build and deploy website/ to Cloudflare Pages"
+	@echo "  make web          Vite dev server for website/ (npm install on first run)"
+	@echo "  make deploy-web   Build and deploy website/ to Cloudflare Pages"
 	@echo "  make clean        Remove project bin/ obj/, legacy root output and publish artifacts"
 	@echo ""
 	@echo "  make publish ARGS=-Zip    also emit DevEnv-<ver>-$(RUNTIME).zip"
@@ -140,14 +140,14 @@ release: verify
 # Two steps: first-run dependency install, then the dev server.
 # No URL is echoed on purpose - the port shifts when 5173 is taken, so Vite's
 # own banner is the only reliable place to read it from.
-docs:
-	@[ -d website/node_modules ] || { echo "docs deps missing - running npm install (first run only)"; cd website && npm install; }
+web:
+	@[ -d website/node_modules ] || { echo "web deps missing - running npm install (first run only)"; cd website && npm install; }
 	@echo "[ok] starting vite dev server"
 	@cd website && npm run dev
 
 # Docs ship from this machine, not CI: one manual step. The script handles
 # npm install, build and wrangler deploy (browser login on first run).
-deploy-docs:
+deploy-web:
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File website/deploy.ps1 $(ARGS)
 
 # Only removes what this makefile produces, and only gitignored paths.

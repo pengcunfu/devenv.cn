@@ -82,13 +82,16 @@ $expectedMissing = @(
     'UI\SettingsWindow.xaml.cs',
     'UI\Views\LauncherWindow.xaml',      # 快捷应用界面已移除，入口改为剪贴板 / 翻译全局热键
     'UI\Views\LauncherWindow.xaml.cs',
-    'UI\Services\LauncherService.cs'     # 仅服务于快捷应用，随界面一并删除
+    'UI\Services\LauncherService.cs',    # 仅服务于快捷应用，随界面一并删除
+    'UI\MainWindow.xaml',                # 文件浏览器窗口已移除，目录浏览由空格预览的文件夹管理器承担
+    'UI\MainWindow.xaml.cs',
+    'UI\ViewModels\MainViewModel.cs',
+    'UI\Views\PreviewPane.xaml',         # 仅供文件浏览器内嵌预览层使用
+    'UI\Views\PreviewPane.xaml.cs'
 )
 
 # 有意改写的文件：为适配 DevEnv 宿主而做的必要改动。
 $expectedChanged = @(
-    'UI\MainWindow.xaml',                # 去掉失效的 /SigXor.exe 图标与托盘耦合
-    'UI\MainWindow.xaml.cs',             # 关闭行为从「隐藏到托盘」改为正常关闭
     'UI\UpdateWindow.xaml.cs',           # 下载命令从异步改为同步（宿主后台下载）
     'UI\Services\UpdateService.cs',      # 改为包装 DevEnv 的宿主更新服务
     'UI\ViewModels\UpdateViewModel.cs',  # 适配新的更新接口
@@ -114,7 +117,6 @@ $expectedChanged = @(
     'UI\Views\MarkdownView.xaml',
     'UI\Views\OfficeView.xaml',
     'UI\Views\PdfView.xaml',
-    'UI\Views\PreviewPane.xaml',
     'UI\Views\ShellPreviewWindow.xaml',
     'UI\Views\SvgView.xaml',
     'UI\Views\TextView.xaml',

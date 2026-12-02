@@ -68,9 +68,9 @@ const version = __APP_VERSION__
   display: grid;
   grid-template-columns: 1.8fr repeat(3, 1fr);
   gap: 40px;
-  max-width: 1200px;
+  max-width: var(--container-max);
   margin: 0 auto;
-  padding: 56px 24px 40px;
+  padding: 56px var(--container-pad) 40px;
 }
 
 .footer-logo {
@@ -129,9 +129,9 @@ const version = __APP_VERSION__
   display: flex;
   justify-content: space-between;
   gap: 16px;
-  max-width: 1200px;
+  max-width: var(--container-max);
   margin: 0 auto;
-  padding: 18px 24px 28px;
+  padding: 18px var(--container-pad) 28px;
   border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 12px;

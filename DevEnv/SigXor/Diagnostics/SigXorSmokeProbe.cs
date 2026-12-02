@@ -39,7 +39,6 @@ public static class SigXorSmokeProbe
         var screens = new Services.WpfScreenService();
 
         // ---- 预览视图（按 PreviewViewModel 的内容类型分发）----
-        Probe("Views.PreviewPane", () => new Views.PreviewPane());
         Probe("Views.FolderView", () => new Views.FolderView());
         Probe("Views.TextView", () => new Views.TextView());
         Probe("Views.HexEditorView", () => new Views.HexEditorView());
@@ -67,7 +66,6 @@ public static class SigXorSmokeProbe
 
         // ---- 窗口 ----
         Probe("Views.ShellPreviewWindow", () => new Views.ShellPreviewWindow());
-        Probe("MainWindow", () => new MainWindow());
         Probe("Views.SigXorGeneralView", () =>
             new Views.SigXorGeneralView(new Services.SettingsService()));
         Probe("Views.SigXorVoiceView", () =>

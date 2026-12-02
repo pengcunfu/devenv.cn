@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { closeOverlays, mobileNavOpen, searchOpen } from '@/composables/useUi'
 import { toggleTheme } from '@/composables/useTheme'
@@ -6,8 +7,20 @@ import { primaryNav, repoUrl } from '@/docs/nav'
 
 const route = useRoute()
 
+/** 顶部导航里唯一的高亮项：先按前缀精确匹配，未命中时把其余文档页归到「文档」。 */
+const activeNavPath = computed(() => {
+  const exact = primaryNav.find(
+    (item) => route.path === item.path || route.path.startsWith(`${item.path}/`),
+  )
+  if (exact) return exact.path
+  if (route.path.startsWith('/guide/')) {
+    return primaryNav.find((item) => item.path === '/guide/getting-started')?.path ?? ''
+  }
+  return ''
+})
+
 function isActive(path: string): boolean {
-  return route.path === path || (path !== '/' && route.path.startsWith(`${path}/`))
+  return activeNavPath.value === path
 }
 
 function openSearch(): void {
@@ -134,10 +147,10 @@ function closeMobile(): void {
   display: flex;
   align-items: center;
   gap: 28px;
-  max-width: 1280px;
+  max-width: var(--container-max);
   height: 64px;
   margin: 0 auto;
-  padding: 0 24px;
+  padding: 0 var(--container-pad);
 }
 
 .brand {
@@ -310,7 +323,6 @@ function closeMobile(): void {
 @media (max-width: 640px) {
   .site-header-inner {
     gap: 12px;
-    padding: 0 16px;
   }
 
   .search-trigger-text,

@@ -1,0 +1,20 @@
+<Project>
+
+  <!--
+    NuGet 漏洞审计（NuGetAudit）只在 CI 上开启，本机默认关闭。
+
+    原因：本机还原时 NuGet 要联网拉漏洞数据，而 nuget.org 在中国大陆会被重定向到
+    nuget.azure.cn（该镜像没有 vulnerability 数据资源）；系统代理不可用时连服务索引
+    都拉不到，于是每次 restore 空等约 18 秒后刷出 NU1900（获取包漏洞数据时出错）。
+    发布流程（scripts/publish.ps1 -> dotnet publish）会顺带 restore，警告与等待都会
+    出现在 make publish 的输出里。
+
+    GitHub Actions 默认设置 CI=true，发版流水线仍会做漏洞审计；本机构建不再依赖
+    这条网络请求。不要在 CI 上把 CI 置空，也不要用本文件重定向 bin/obj 输出目录
+    （见 AGENTS.md 硬性约定第 5 条）。
+  -->
+  <PropertyGroup>
+    <NuGetAudit Condition="'$(CI)' != 'true'">false</NuGetAudit>
+  </PropertyGroup>
+
+</Project>

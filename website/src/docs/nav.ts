@@ -26,8 +26,6 @@ export const friendLinks = [
 export const primaryNav = [
   { text: '功能', path: '/guide/features' },
   { text: '文档', path: '/guide/getting-started' },
-  { text: '熔岩环境', path: '/guide/lava/getting-started' },
-  { text: '熔岩翻译', path: '/guide/translator/getting-started' },
   { text: '软件下载', path: '/downloads' },
   { text: '版本发布', path: '/guide/releases' },
 ]
@@ -104,7 +102,7 @@ export const sidebarGroups: SidebarGroup[] = [
         text: '小工具',
         path: '/guide/lava/tools',
         description:
-          '熔岩环境工具栏提供环境变量、应用目录、数据目录等快捷入口；JSON、Hosts、图像转换与文件哈希等工具已归入启动器左侧「内置工具」页签。',
+          '熔岩环境工具栏提供环境变量、应用目录、数据目录等快捷入口；JSON、Hosts、图像转换与文件哈希等工具已归入启动器顶部「实用工具」菜单。',
       },
       {
         text: '数据目录',
