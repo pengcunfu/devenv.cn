@@ -21,7 +21,7 @@
     </UserControl.Resources>
 
     <!-- 开发环境嵌在主窗口内容区，菜单命令统一由主窗口菜单栏下方的工具栏承载。 -->
-    <Grid Margin="12">
+    <Grid Margin="12,4,12,8">
         <!-- 表格视图 -->
         <DataGrid ItemsSource="{Binding Services}"
                   Visibility="{Binding IsTableView, Converter={StaticResource TrueToVisibility}}">

@@ -315,6 +315,21 @@ public static class ShortcutLauncherProbe
                 $"lavaVisible={window.LavaWorkspaceHost.Visibility}");
             Check("工作区切换按钮已就绪",
                 window.DevEnvWorkspaceButton.IsEnabled && window.LavaWorkspaceButton.IsEnabled);
+            Check("熔岩环境工具菜单在工具栏中",
+                window.DevEnvToolbar.IsAncestorOf(window.LavaToolsButton)
+                && window.LavaToolsMenu.Items.Count == 3
+                && window.LavaToolsMenu.DataContext is ShortcutLauncherViewModel,
+                $"inToolbar={window.DevEnvToolbar.IsAncestorOf(window.LavaToolsButton)}, " +
+                $"items={window.LavaToolsMenu.Items.Count}, " +
+                $"dataContext={window.LavaToolsMenu.DataContext?.GetType().Name ?? "null"}");
+            var lavaDirectoryMenu = window.LavaToolsMenu.Items.OfType<MenuItem>().FirstOrDefault();
+            Check("熔岩环境工具菜单命令已绑定",
+                lavaDirectoryMenu?.Items.OfType<MenuItem>().FirstOrDefault()?.Command is not null);
+            Check("主菜单栏不再单列熔岩环境",
+                window.MainMenu.Items.OfType<MenuItem>().All(
+                    item => item.Header?.ToString()?.Contains("熔岩环境") != true));
+            Check("切到开发环境时熔岩工具菜单隐藏",
+                vm.IsDevEnvWorkspace && window.LavaToolsButton.Visibility == Visibility.Collapsed);
             Check("内置工具页只读（无添加 / 框选 / 分组）",
                 !vm.IsEditableView && !vm.CanAddOnCurrentPage && !vm.CanCreateGroup);
 
@@ -358,9 +373,27 @@ public static class ShortcutLauncherProbe
             Check("DEVENV_START_PAGE=lava 切到熔岩环境工作区",
                 vm.IsLavaWorkspace
                 && window.LavaWorkspaceHost.Visibility == Visibility.Visible
-                && window.DevEnvWorkspaceHost.Visibility == Visibility.Collapsed,
+                && window.DevEnvWorkspaceHost.Visibility == Visibility.Collapsed
+                && window.LavaToolsButton.Visibility == Visibility.Visible,
                 $"lava={vm.IsLavaWorkspace}, lavaVisible={window.LavaWorkspaceHost.Visibility}, " +
-                $"devVisible={window.DevEnvWorkspaceHost.Visibility}");
+                $"devVisible={window.DevEnvWorkspaceHost.Visibility}, " +
+                $"tools={window.LavaToolsButton.Visibility}");
+
+            // 布局回归：选项卡紧跟工具栏，表格从选项卡下方开始并铺满内容区（不能垂直居中）
+            window.UpdateLayout();
+            Pump();
+            var lavaTab = VisualTreeSearch.FindDescendant<TabControl>(window.LavaHost);
+            var lavaGrid = VisualTreeSearch.FindDescendant<DataGrid>(window.LavaHost);
+            var toolbarBottom = window.DevEnvToolbar.TranslatePoint(
+                new Point(0, window.DevEnvToolbar.ActualHeight), window).Y;
+            var lavaTabTop = lavaTab?.TranslatePoint(new Point(0, 0), window).Y ?? double.NaN;
+            var lavaGridTop = lavaGrid?.TranslatePoint(new Point(0, 0), window).Y ?? double.NaN;
+            Check("熔岩选项卡紧贴工具栏",
+                lavaTab is not null && lavaTabTop - toolbarBottom <= 4,
+                $"toolbarBottom={toolbarBottom:F1}, tabTop={lavaTabTop:F1}, gap={lavaTabTop - toolbarBottom:F1}");
+            Check("熔岩环境表格从选项卡下方开始铺满",
+                lavaTab is not null && lavaGrid is not null && lavaGridTop - lavaTabTop < 80,
+                $"tabTop={lavaTabTop:F1}, gridTop={lavaGridTop:F1}, gap={lavaGridTop - lavaTabTop:F1}");
 
             window.ShowPage("devenv");
             WaitUntil(() => vm.IsDevEnvWorkspace, 2_000);
@@ -368,9 +401,11 @@ public static class ShortcutLauncherProbe
             Check("DEVENV_START_PAGE=devenv 切回开发环境工作区",
                 vm.IsDevEnvWorkspace
                 && window.DevEnvWorkspaceHost.Visibility == Visibility.Visible
-                && window.LavaWorkspaceHost.Visibility == Visibility.Collapsed,
+                && window.LavaWorkspaceHost.Visibility == Visibility.Collapsed
+                && window.LavaToolsButton.Visibility == Visibility.Collapsed,
                 $"dev={vm.IsDevEnvWorkspace}, devVisible={window.DevEnvWorkspaceHost.Visibility}, " +
-                $"lavaVisible={window.LavaWorkspaceHost.Visibility}");
+                $"lavaVisible={window.LavaWorkspaceHost.Visibility}, " +
+                $"tools={window.LavaToolsButton.Visibility}");
 
             window.CloseMenusForProbe();
             window.ShowPage("builtin");

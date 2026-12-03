@@ -109,22 +109,6 @@
                       Style="{StaticResource TopLevelMenuItemStyle}"
                       ItemsSource="{Binding UtilityToolMenus}"
                       ItemContainerStyle="{StaticResource SystemToolGroupMenuItem}" />
-            <!-- 熔岩环境页的目录 / 工具 / 帮助入口：页面嵌在内容区后不再自带菜单栏 -->
-            <MenuItem x:Name="LavaMenu"
-                      Header="熔岩环境(_L)"
-                      Style="{StaticResource TopLevelMenuItemStyle}">
-                <MenuItem Header="目录(_D)">
-                    <MenuItem Header="应用目录(_A)" Command="{Binding Lava.OpenAppsDirectoryCommand}" />
-                    <MenuItem Header="下载缓存(_C)" Command="{Binding Lava.OpenCacheDirectoryCommand}" />
-                    <MenuItem Header="数据目录(_D)" Command="{Binding Lava.OpenDataRootCommand}" />
-                </MenuItem>
-                <MenuItem Header="工具(_T)">
-                    <MenuItem Header="环境变量(_E)" Command="{Binding Lava.OpenEnvironmentVariablesCommand}" />
-                </MenuItem>
-                <MenuItem Header="帮助(_H)">
-                    <MenuItem Header="官方文档(_O)" Command="{Binding Lava.OpenDocsCommand}" />
-                </MenuItem>
-            </MenuItem>
             <MenuItem x:Name="SettingsMenuItem"
                       Header="设置(_O)"
                       Style="{StaticResource TopLevelMenuItemStyle}"
@@ -177,6 +161,38 @@
                 <Border Width="1" Height="18" Margin="8,0"
                         Background="{DynamicResource LauncherBorderBrush}"
                         VerticalAlignment="Center" />
+
+                <!-- 熔岩环境专属工具菜单：目录 / 工具 / 帮助，切到开发环境时隐藏 -->
+                <Button x:Name="LavaToolsButton"
+                        Style="{StaticResource LauncherToolbarButton}"
+                        Click="OnLavaToolsMenuClick"
+                        ToolTip="熔岩环境的目录、工具与帮助"
+                        Visibility="{Binding IsLavaWorkspace, Converter={StaticResource TrueToVisibility}}">
+                    <Button.ContextMenu>
+                        <!-- ContextMenu 不在可视树里，DataContext 在 ShortcutsWindow 构造函数里补上 -->
+                        <ContextMenu x:Name="LavaToolsMenu">
+                            <MenuItem Header="目录(_D)">
+                                <MenuItem Header="应用目录(_A)" Command="{Binding Lava.OpenAppsDirectoryCommand}" />
+                                <MenuItem Header="下载缓存(_C)" Command="{Binding Lava.OpenCacheDirectoryCommand}" />
+                                <MenuItem Header="数据目录(_D)" Command="{Binding Lava.OpenDataRootCommand}" />
+                            </MenuItem>
+                            <MenuItem Header="工具(_T)">
+                                <MenuItem Header="环境变量(_E)" Command="{Binding Lava.OpenEnvironmentVariablesCommand}" />
+                            </MenuItem>
+                            <MenuItem Header="帮助(_H)">
+                                <MenuItem Header="官方文档(_O)" Command="{Binding Lava.OpenDocsCommand}" />
+                            </MenuItem>
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="工具" Margin="6,0,0,0" FontSize="12"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9"
+                                   Margin="6,0,0,0" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
 
                 <!-- 开发环境专属操作，切到熔岩环境时隐藏 -->
                 <StackPanel x:Name="DevEnvActions"
@@ -269,14 +285,12 @@
             <Grid x:Name="DevEnvWorkspaceHost"
                   Visibility="{Binding IsDevEnvWorkspace, Converter={StaticResource TrueToVisibility}}">
                 <views:DevEnvView x:Name="DevEnvHost"
-                                  DataContext="{Binding DevEnv}"
-                                  Margin="0,8,0,8" />
+                                  DataContext="{Binding DevEnv}" />
             </Grid>
             <Grid x:Name="LavaWorkspaceHost"
                   Visibility="{Binding IsLavaWorkspace, Converter={StaticResource TrueToVisibility}}">
                 <views:LavaView x:Name="LavaHost"
-                                DataContext="{Binding Lava}"
-                                Margin="0,8,0,8" />
+                                DataContext="{Binding Lava}" />
             </Grid>
         </Grid>
 

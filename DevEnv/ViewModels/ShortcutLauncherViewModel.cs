@@ -290,7 +290,7 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
     /// <summary>主窗口内容区承载的开发环境：服务列表与工具栏命令共用这一份视图模型。</summary>
     public DevEnvViewModel DevEnv { get; } = new();
 
-    /// <summary>主窗口内容区承载的熔岩环境：页面与顶部「熔岩环境」菜单共用这一份视图模型。</summary>
+    /// <summary>主窗口内容区承载的熔岩环境：页面与工具栏「工具」菜单共用这一份视图模型。</summary>
     public LavaViewModel Lava { get; } = new();
 
     /// <summary>内容区当前显示熔岩环境；false 表示开发环境。</summary>

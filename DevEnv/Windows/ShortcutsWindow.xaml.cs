@@ -46,6 +46,9 @@ public partial class ShortcutsWindow : Window
         InitializeComponent();
         ApplySystemColorScheme();
 
+        // ContextMenu 不属于可视树，不会自动继承窗口的 DataContext，这里手动补上。
+        LavaToolsMenu.DataContext = ViewModel;
+
         ViewModel.SystemToolMenus.CollectionChanged += (_, _) => TryOpenSystemToolsMenu();
         ViewModel.BuiltinToolMenus.CollectionChanged += (_, _) => TryOpenBuiltinToolsMenu();
         ViewModel.UtilityToolMenus.CollectionChanged += (_, _) => TryOpenUtilityToolsMenu();
@@ -276,7 +279,7 @@ public partial class ShortcutsWindow : Window
         SystemToolsMenuItem.IsSubmenuOpen = false;
         BuiltinToolsMenuItem.IsSubmenuOpen = false;
         UtilityToolsMenuItem.IsSubmenuOpen = false;
-        LavaMenu.IsSubmenuOpen = false;
+        LavaToolsMenu.IsOpen = false;
         if (Root.ContextMenu is { IsOpen: true } menu)
             menu.IsOpen = false;
     }
@@ -337,6 +340,17 @@ public partial class ShortcutsWindow : Window
 
     /// <summary>工具栏「熔岩环境」：内容区切换到熔岩环境。</summary>
     private void OnLavaWorkspaceClick(object sender, RoutedEventArgs e) => SwitchWorkspace(lava: true);
+
+    /// <summary>工具栏「工具」：在按钮下方展开熔岩环境的目录 / 工具 / 帮助菜单。</summary>
+    private void OnLavaToolsMenuClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button button || button.ContextMenu is not { } menu)
+            return;
+
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
 
     private void SwitchWorkspace(bool lava)
     {

@@ -12,12 +12,17 @@
             <Setter Property="Padding" Value="10,4" />
             <Setter Property="Margin" Value="0,0,2,0" />
             <Setter Property="FontSize" Value="12" />
+            <!-- PageTabItemStyle 的正文对齐是 Center，会把表格按内容高度垂直居中；
+                 熔岩页的表格要铺满内容区并从顶部开始排列。 -->
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
         </Style>
     </UserControl.Resources>
 
     <!-- 熔岩环境嵌在主窗口内容区，DataContext 由宿主注入（ShortcutLauncherViewModel.Lava）；
-         目录 / 工具 / 帮助入口合并到主窗口顶部菜单栏的「熔岩环境」菜单。 -->
-    <DockPanel Margin="12">
+         目录 / 工具 / 帮助入口收进主窗口工具栏的「工具」下拉菜单。 -->
+    <!-- 选项卡紧跟主窗口工具栏，不留上下空隙；底部留少量间距与任务条分开。 -->
+    <DockPanel Margin="0,0,0,8">
             <!-- 无消息时不占位，避免顶部多出一条空隙 -->
             <TextBlock DockPanel.Dock="Top"
                        Margin="0,0,0,6"
