@@ -12,7 +12,7 @@ namespace DevEnv.Host.Infrastructure;
 
 /// <summary>
 /// 启动器自检：验证主窗口的系统工具菜单栏、设置入口与内置工具分组，
-/// 以及窗口几何、窗口外点击收起等基本交互。
+/// 以及窗口几何、失去焦点不自动隐藏等基本交互。
 /// 用法：<c>DevEnv.exe --shortcuts-check %TEMP%\shortcuts.txt</c>
 /// </summary>
 public static class ShortcutLauncherProbe
@@ -344,7 +344,7 @@ public static class ShortcutLauncherProbe
             window.ShowPage("builtin");
             WaitUntil(() => !vm.IsShortcutDataLoading, 15_000);
             Pump();
-            Check("ShowPage 可见时安装窗口外点击监听", window.IsOutsideClickHookInstalled);
+            Check("ShowPage 显示后主界面可见", window.IsVisible, $"visible={window.IsVisible}");
 
             Check("启动器允许最大化与最小化",
                 window.ResizeMode == ResizeMode.CanResize,
@@ -352,18 +352,32 @@ public static class ShortcutLauncherProbe
             window.WindowState = WindowState.Minimized;
             Pump();
             Check("启动器可最小化", window.WindowState == WindowState.Minimized);
-            Check("最小化时卸载窗口外点击监听", !window.IsOutsideClickHookInstalled);
-            Check("最小化不会触发自动收起", window.IsVisible, $"visible={window.IsVisible}");
+            Check("最小化不会关闭主界面", window.IsVisible, $"visible={window.IsVisible}");
             window.WindowState = WindowState.Normal;
             Pump();
-            Check("还原后重新安装窗口外点击监听", window.IsOutsideClickHookInstalled);
+            Check("还原后主界面仍可见", window.IsVisible, $"visible={window.IsVisible}");
             Check("主窗口不是置顶窗口", !window.Topmost);
 
-            // 菜单可能因前台限制残留打开状态，先清掉再验证窗口外点击
-            window.CloseMenusForProbe();
+            // 主界面失去焦点不再自动隐藏：另开一个窗口抢走前台，主界面必须保持可见
+            var other = new Window
+            {
+                Width = 200,
+                Height = 120,
+                ShowInTaskbar = false,
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -2400,
+                Top = -2400,
+            };
+            other.Show();
+            other.Activate();
+            Pump();
+            Thread.Sleep(500);
+            Pump();
+            Check("失去焦点后主界面保持可见", window.IsVisible, $"visible={window.IsVisible}");
+            other.Close();
             Pump();
 
-            // 从主界面打开的子窗口还开着时，主界面必须保持可见
+            // 从主界面打开的子窗口还开着时，主界面同样保持可见
             var child = new Window
             {
                 Owner = window,
@@ -377,8 +391,7 @@ public static class ShortcutLauncherProbe
             };
             child.Show();
             Pump();
-            window.SimulateOutsideClick();
-            Check("子工具窗打开时主界面不因点外面收起", window.IsVisible);
+            Check("子工具窗打开时主界面保持可见", window.IsVisible);
             child.Close();
             Pump();
             WaitUntil(
@@ -387,15 +400,6 @@ public static class ShortcutLauncherProbe
                 2_000);
             window.CloseMenusForProbe();
             Pump();
-
-            window.SimulateOutsideClick();
-            Check("窗口外点击立即收起并隐藏", !window.IsVisible);
-            Check("窗口外点击后卸载监听", !window.IsOutsideClickHookInstalled);
-            window.ShowPage("tools");
-            Pump();
-            Check("窗口外点击收起后可以重新打开",
-                window.IsVisible && window.IsOutsideClickHookInstalled,
-                $"visible={window.IsVisible}, hook={window.IsOutsideClickHookInstalled}");
 
             window.ShowPage("builtin");
             WaitUntil(() => !vm.IsShortcutDataLoading, 15_000);

@@ -12,9 +12,7 @@
         WindowStartupLocation="Manual"
         UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Display"
-        PreviewKeyDown="OnPreviewKeyDown"
-        StateChanged="OnWindowStateChanged"
-        Deactivated="OnDeactivated">
+        PreviewKeyDown="OnPreviewKeyDown">
     <!-- 启动器（主窗口）：顶部菜单栏放系统工具、内置工具、实用工具、设置与帮助；
          菜单栏下方是开发环境工具栏（添加服务 / 刷新 / 日志目录 / 表格 / 卡片）；
          内容区直接显示开发环境服务列表，底部任务条承载操作结果与工具总数。

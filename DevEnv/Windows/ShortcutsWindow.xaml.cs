@@ -26,21 +26,11 @@ public partial class ShortcutsWindow : Window
     private static readonly Uri LauncherDarkPalette =
         new("/DevEnv;component/Themes/Launcher.Dark.xaml", UriKind.Relative);
 
-    /// <summary>打开对话框 / 右键菜单期间不自动收起。</summary>
-    private bool _suppressDeactivate;
-    private bool _menuOpen;
-
-    /// <summary>预热期间（透明显示一次又隐藏）不处理失焦收起。</summary>
-    private bool _prewarming;
-
     /// <summary>是否已经预热过：预热后视觉树已构建，首次打开不再临时创建。</summary>
     public bool IsPrewarmed { get; private set; }
 
-    /// <summary>启动器可见期间监听 Win 键：用户要打开开始菜单时先把悬浮窗口收起。</summary>
+    /// <summary>启动器可见期间监听 Win 键：用户要打开开始菜单时先把窗口收起。</summary>
     private readonly WinKeyDismissHook _winKeyHook;
-
-    /// <summary>启动器可见期间监听窗口外点击：补上不会触发 Deactivated 的点击场景。</summary>
-    private readonly OutsideClickDismissHook _outsideClickHook;
 
     /// <summary>DEVENV_START_PAGE=tools：数据落定后自动展开「系统工具」菜单。</summary>
     private bool _openSystemToolsMenuPending;
@@ -60,35 +50,10 @@ public partial class ShortcutsWindow : Window
         ViewModel.BuiltinToolMenus.CollectionChanged += (_, _) => TryOpenBuiltinToolsMenu();
         ViewModel.UtilityToolMenus.CollectionChanged += (_, _) => TryOpenUtilityToolsMenu();
 
-        // 菜单弹出层在窗口外：打开期间要压制「点窗口外 / 失焦就收起」，
-        // 否则点第一下菜单项就会把启动器藏起来（和右键菜单同一处理）。
-        SystemToolsMenuItem.SubmenuOpened += (_, _) => _menuOpen = true;
-        SystemToolsMenuItem.SubmenuClosed += (_, _) => _menuOpen = false;
-        BuiltinToolsMenuItem.SubmenuOpened += (_, _) => _menuOpen = true;
-        BuiltinToolsMenuItem.SubmenuClosed += (_, _) => _menuOpen = false;
-        UtilityToolsMenuItem.SubmenuOpened += (_, _) => _menuOpen = true;
-        UtilityToolsMenuItem.SubmenuClosed += (_, _) => _menuOpen = false;
-
         _winKeyHook = new WinKeyDismissHook(Dispatcher);
         _winKeyHook.WindowsKeyPressed += OnWindowsKeyPressed;
 
-        _outsideClickHook = new OutsideClickDismissHook(
-            Dispatcher,
-            () => new WindowInteropHelper(this).Handle,
-            () => _suppressDeactivate || _menuOpen || HasVisibleOwnedChildWindow());
-        _outsideClickHook.OutsideClicked += OnOutsideClicked;
-
-        Closed += (_, _) =>
-        {
-            _winKeyHook.Dispose();
-            _outsideClickHook.Dispose();
-        };
-
-        if (Root.ContextMenu is { } rootMenu)
-        {
-            rootMenu.Opened += (_, _) => _menuOpen = true;
-            rootMenu.Closed += (_, _) => _menuOpen = false;
-        }
+        Closed += (_, _) => _winKeyHook.Dispose();
     }
 
     private ShortcutLauncherViewModel ViewModel => (ShortcutLauncherViewModel)DataContext;
@@ -103,7 +68,6 @@ public partial class ShortcutsWindow : Window
             return;
 
         IsPrewarmed = true;
-        _prewarming = true;
         var showActivated = ShowActivated;
         try
         {
@@ -124,7 +88,6 @@ public partial class ShortcutsWindow : Window
             Hide();
             Opacity = 1;
             ShowActivated = showActivated;
-            _prewarming = false;
             // 预热只是一次性布局，不保留开发环境的后台轮询
             ViewModel.DevEnv.StopPolling();
         }
@@ -231,9 +194,7 @@ public partial class ShortcutsWindow : Window
         ViewModel.DevEnv.StartPolling();
 
         _winKeyHook.Install();
-        _outsideClickHook.Install();
 
-        _shownAtUtc = DateTime.UtcNow;
         BringToForeground();
         TryOpenSystemToolsMenu();
         TryOpenBuiltinToolsMenu();
@@ -288,48 +249,20 @@ public partial class ShortcutsWindow : Window
     /// <summary>启动器内容区为空，只保留内置工具页壳；tools / builtin / utility 路由由 <see cref="ShowPage"/> 展开对应菜单。</summary>
     private static int NormalizePageId(string? pageId) => 4;
 
-    /// <summary>从外部收起（Win 键再次按下、托盘入口等）。</summary>
+    /// <summary>从外部收起（Win 键按下、Esc、自检探针等）。</summary>
     public void Dismiss() => HideLauncher();
-
-    /// <summary>刚显示的一小段时间内忽略「失去焦点就收起」，等系统把前台权限交过来。</summary>
-    private static readonly TimeSpan FocusGrace = TimeSpan.FromMilliseconds(400);
-    private DateTime _shownAtUtc;
 
     private void HideLauncher()
     {
         if (!IsVisible)
             return;
 
-        _suppressDeactivate = true;
-        try
-        {
-            Hide();
-            ViewModel.DevEnv.StopPolling();
-            _winKeyHook.Uninstall();
-            _outsideClickHook.Uninstall();
-        }
-        finally
-        {
-            _suppressDeactivate = false;
-        }
+        Hide();
+        ViewModel.DevEnv.StopPolling();
+        _winKeyHook.Uninstall();
     }
 
-    private void OnOutsideClicked()
-    {
-        if (!IsVisible || _suppressDeactivate || _menuOpen || HasVisibleOwnedChildWindow()
-            || WindowState == WindowState.Minimized)
-            return;
-
-        HideLauncher();
-    }
-
-    /// <summary>自检探针用：窗口外点击监听是否处于安装状态。</summary>
-    internal bool IsOutsideClickHookInstalled => _outsideClickHook.IsInstalled;
-
-    /// <summary>自检探针用：模拟一次窗口外点击，走与钩子相同的收起路径。</summary>
-    internal void SimulateOutsideClick() => OnOutsideClicked();
-
-    /// <summary>自检探针用：关闭可能残留的菜单，避免 _menuOpen 影响窗口外点击检查。</summary>
+    /// <summary>自检探针用：关闭可能残留的菜单，避免影响后续交互检查。</summary>
     internal void CloseMenusForProbe()
     {
         SystemToolsMenuItem.IsSubmenuOpen = false;
@@ -337,12 +270,11 @@ public partial class ShortcutsWindow : Window
         UtilityToolsMenuItem.IsSubmenuOpen = false;
         if (Root.ContextMenu is { IsOpen: true } menu)
             menu.IsOpen = false;
-        _menuOpen = false;
     }
 
     private void OnWindowsKeyPressed()
     {
-        if (!IsVisible || _suppressDeactivate || WindowState == WindowState.Minimized)
+        if (!IsVisible || WindowState == WindowState.Minimized)
             return;
 
         HideLauncher();
@@ -391,79 +323,10 @@ public partial class ShortcutsWindow : Window
     }
 
     /// <summary>菜单栏「设置」：打开合并后的设置对话框。</summary>
-    private void OnSettingsMenuClick(object sender, RoutedEventArgs e) =>
-        RunModalDialog(() => SettingsDialogHost.Open());
+    private void OnSettingsMenuClick(object sender, RoutedEventArgs e) => SettingsDialogHost.Open();
 
     /// <summary>菜单栏「帮助 → 关于与帮助」：打开独立的关于模态框。</summary>
-    private void OnAboutMenuClick(object sender, RoutedEventArgs e) => RunModalDialog(AboutHelpDialogHost.Open);
-
-    /// <summary>模态对话框显示期间不允许主界面因失焦收起。</summary>
-    private void RunModalDialog(Action open)
-    {
-        _suppressDeactivate = true;
-        try
-        {
-            open();
-        }
-        finally
-        {
-            _suppressDeactivate = false;
-        }
-    }
-
-    /// <summary>
-    /// 从主界面打开的子窗口（内置工具窗 / 分类窗口 / 翻译 / 剪贴板）还开着时，
-    /// 主界面保持可见，不因失焦或点击子窗口而收起。
-    /// </summary>
-    private bool HasVisibleOwnedChildWindow() =>
-        Application.Current?.Windows
-            .OfType<Window>()
-            .Any(window => !ReferenceEquals(window, this)
-                && window.IsVisible
-                && ReferenceEquals(window.Owner, this)) == true;
-
-    private void OnDeactivated(object? sender, EventArgs e)
-    {
-        if (WindowState == WindowState.Minimized)
-            return;
-
-        if (_suppressDeactivate || _prewarming || _menuOpen
-            || HasVisibleOwnedChildWindow() || !IsVisible)
-            return;
-
-        Dispatcher.BeginInvoke(new Action(() =>
-        {
-            if (!IsVisible || !IsActive || _suppressDeactivate || _menuOpen
-                || HasVisibleOwnedChildWindow()
-                || WindowState == WindowState.Minimized)
-                return;
-            if (DateTime.UtcNow - _shownAtUtc < FocusGrace)
-                return;
-
-            HideLauncher();
-        }), DispatcherPriority.Input);
-    }
-
-    /// <summary>
-    /// 最小化后卸载窗口外点击监听，避免点击任务栏恢复时被当成「点外面」又收起；
-    /// 还原后重新安装，并重置激活宽限。
-    /// </summary>
-    private void OnWindowStateChanged(object? sender, EventArgs e)
-    {
-        if (WindowState == WindowState.Minimized)
-        {
-            _winKeyHook.Uninstall();
-            _outsideClickHook.Uninstall();
-            return;
-        }
-
-        if (!IsVisible)
-            return;
-
-        _winKeyHook.Install();
-        _outsideClickHook.Install();
-        _shownAtUtc = DateTime.UtcNow;
-    }
+    private void OnAboutMenuClick(object sender, RoutedEventArgs e) => AboutHelpDialogHost.Open();
 
     #endregion
 
