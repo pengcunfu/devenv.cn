@@ -25,8 +25,17 @@ if (-not $OutputDir) {
 $OutputDir = [System.IO.Path]::GetFullPath($OutputDir)
 
 $source = (Resolve-Path $FullPublishDir).Path
-if (-not (Test-Path (Join-Path $source 'DevEnv.exe'))) {
-    Write-Error "DevEnv.exe not found in full publish directory: $source"
+# Keep this script ASCII-only for Windows PowerShell 5.1; read the exe name
+# from the project instead of duplicating the Chinese AssemblyName here.
+$project = Join-Path $root 'DevEnv\DevEnv.csproj'
+[xml]$projectXml = [System.IO.File]::ReadAllText($project, [System.Text.Encoding]::UTF8)
+$assemblyName = $projectXml.Project.PropertyGroup.AssemblyName
+if (-not $assemblyName) {
+    Write-Error "AssemblyName not found in $project"
+    exit 1
+}
+if (-not (Test-Path (Join-Path $source "$assemblyName.exe"))) {
+    Write-Error "$assemblyName.exe not found in full publish directory: $source"
     exit 1
 }
 

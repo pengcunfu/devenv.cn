@@ -10,7 +10,7 @@ namespace DevEnv.Host.SigXor.Diagnostics;
 
 /// <summary>
 /// 主题探针：验证深色 / 浅色切换真的替换了调色板字典，且 SigXor 样式字典没被挤掉。
-/// 用法：DevEnv.exe --sigxor-theme-smoke [报告路径]
+/// 用法：燧岚开发盒子.exe --sigxor-theme-smoke [报告路径]
 ///
 /// 背景：ThemeManager.Apply 只替换 MergedDictionaries 的最后一个字典位置。
 /// 往 App.xaml 里加字典时若把调色板挤到中间，深色主题切换会静默失效

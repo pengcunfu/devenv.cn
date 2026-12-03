@@ -38,7 +38,7 @@
 
 ## 权限与数据
 
-- **监控不需要管理员权限**；只有写 / 删静态 ARP 条目需要。普通权限下点击绑定会拉起 `DevEnv.exe --arp-guard-apply <请求文件>` 的提权子进程，完成后把结果回写，主程序不整体提权。
+- **监控不需要管理员权限**；只有写 / 删静态 ARP 条目需要。普通权限下点击绑定会拉起 `燧岚开发盒子.exe --arp-guard-apply <请求文件>` 的提权子进程，完成后把结果回写，主程序不整体提权。
 - 网络驱动或系统清理可能移除静态条目，重新应用即可。
 - 设置、网关基线与事件记录保存在 `文档\FNSoftware\DevEnv\ArpGuard\`（`settings.json` / `events.json`）。
 
@@ -52,7 +52,7 @@
 ## 自检
 
 ```bash
-DevEnv\bin\Release\net10.0-windows\DevEnv.exe --arp-guard-check %TEMP%\arpguard.txt
+DevEnv\bin\Release\net10.0-windows\燧岚开发盒子.exe --arp-guard-check %TEMP%\arpguard.txt
 ```
 
 验证工具窗加载、ARP 表读取与地址解析、两个页签切换，以及没有数据绑定错误。

@@ -24,16 +24,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 熔岩内置资源随 Core 复制到宿主输出目录（ResourcePaths 按 BaseDirectory/Resources 读取）。
+    <!-- 熔岩内置资源嵌入 exe（LogicalName=bundled/...），运行时由 BundledResources
+         解压到 %LOCALAPPDATA%\DevEnv\BundledResources。发布目录不再带 Resources/。
          7zr.exe 故意入库：缺了它，全新克隆构建出的安装包无法解压 7z / tar.gz。 -->
-    <Content Include="LavaEnv\Resources\**\*" Exclude="LavaEnv\Resources\icon.ico;LavaEnv\Resources\icon.png">
-      <Link>Resources\%(RecursiveDir)%(Filename)%(Extension)</Link>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
-      <!-- 必须留在 exe 旁边：ResourcePaths 按 BaseDirectory/Resources 读取；
-           否则单文件打包会把 7zr.exe 等 PE 资源收进 bundle。 -->
-      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
-    </Content>
+    <EmbeddedResource Include="LavaEnv\Resources\**\*"
+                      Exclude="LavaEnv\Resources\icon.ico;LavaEnv\Resources\icon.png"
+                      LogicalName="bundled/%(RecursiveDir)%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

@@ -10,7 +10,7 @@ namespace DevEnv.Core.LavaEnv.Services
     /// <summary>
     /// 镜像源读取与配置。
     /// 镜像清单不再写死在代码里：优先读取文档\FNSoftware\DevEnv\mirrors_config.json，
-    /// 首次运行时从随程序发布的 Resources\mirrors_config.json 复制；
+    /// 首次运行时从嵌入 exe 的 mirrors_config.json 模板复制；
     /// 用户文件缺失或解析失败时回退到内置模板。
     /// </summary>
     public class MirrorConfigService

@@ -15,7 +15,7 @@ namespace DevEnv.Core.ArpGuard.Services;
 /// </summary>
 public sealed class ArpGuardService : IDisposable
 {
-    /// <summary>提权子进程入口参数：DevEnv.exe --arp-guard-apply &lt;request.json&gt;。</summary>
+    /// <summary>提权子进程入口参数：燧岚开发盒子.exe --arp-guard-apply &lt;request.json&gt;。</summary>
     public const string ElevatedArgument = "--arp-guard-apply";
 
     private const int MaxEvents = 300;
@@ -929,7 +929,7 @@ public sealed class ArpGuardService : IDisposable
         if (Path.GetFileNameWithoutExtension(executable)
             .Equals("dotnet", StringComparison.OrdinalIgnoreCase))
         {
-            var dll = Path.Combine(AppContext.BaseDirectory, "DevEnv.dll");
+            var dll = Path.Combine(AppContext.BaseDirectory, HostIdentity.AssemblyFileName);
             if (!File.Exists(dll))
                 return null;
             fileName = executable;

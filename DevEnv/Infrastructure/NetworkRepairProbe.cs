@@ -13,7 +13,7 @@ namespace DevEnv.Host.Infrastructure;
 /// <summary>
 /// 断网修复自检：读取适配器 / DNS / 代理 / Hosts（只读，不改系统），
 /// 打开工具窗并等自动诊断完成，确认视图加载、页签与数据绑定都正常。
-/// 用法：<c>DevEnv.exe --network-repair-check %TEMP%\netrepair.txt</c>
+/// 用法：<c>燧岚开发盒子.exe --network-repair-check %TEMP%\netrepair.txt</c>
 /// </summary>
 public static class NetworkRepairProbe
 {

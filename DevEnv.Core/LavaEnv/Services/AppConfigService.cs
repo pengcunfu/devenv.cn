@@ -23,7 +23,7 @@ namespace DevEnv.Core.LavaEnv.Services
 
         /// <summary>
         /// 运行时配置位于文档\FNSoftware\DevEnv\config.json；
-        /// 若不存在则从内置模板 Resources/config.json 复制。
+        /// 若不存在则从嵌入 exe 的 config.json 模板复制。
         /// </summary>
         private void EnsureRuntimeConfig()
         {

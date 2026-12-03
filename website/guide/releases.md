@@ -8,7 +8,7 @@ DevEnv 通过 [GitHub Releases](https://github.com/pengcunfu/devenv.cn/releases)
 
 1. 打开 [Releases](https://github.com/pengcunfu/devenv.cn/releases)
 2. 下载 `DevEnv-<ver>-win-x64.zip`
-3. 解压到任意可写目录（例如 `D:\Tools\DevEnv`），运行 `DevEnv.exe`
+3. 解压到任意可写目录（例如 `D:\Tools\DevEnv`），运行 `燧岚开发盒子.exe`
 4. 目标机需要安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)；程序本身不携带运行时
 
 > 旧版 Velopack 安装（`%LOCALAPPDATA%\DevEnv\current\`）不能原地升级到便携版，请下载新版 zip 做一次性迁移；旧安装的 `文档\FNSoftware\DevEnv` 用户数据会继续复用。
@@ -96,7 +96,7 @@ Actions → **Release** → **Run workflow**，输入标签如 `v1.3.1`（须与
 
 | 文件 | 说明 |
 |------|------|
-| `DevEnv-<ver>-win-x64.zip` | 便携程序包（exe + Resources + 许可证），解压即用 |
+| `DevEnv-<ver>-win-x64.zip` | 便携程序包（**exe + NOTICE**，图标 / 配置 / 7zr 已嵌入 exe），解压即用 |
 | `DevEnv-<ver>-win-x64.zip.sha256` | 便携包 SHA256 |
 | `DevEnv-component-office-<ver>.zip` | Office 结构化预览组件 |
 | `DevEnv-component-ocr-<ver>.zip` | OCR 引擎组件（含 onnxruntime） |

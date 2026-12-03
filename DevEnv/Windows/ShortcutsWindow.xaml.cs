@@ -21,10 +21,10 @@ public partial class ShortcutsWindow : Window
 {
     /// <summary>浅色 / 深色两套启动器配色，与开始菜单保持一致。</summary>
     private static readonly Uri LauncherLightPalette =
-        new("/DevEnv;component/Themes/Launcher.Light.xaml", UriKind.Relative);
+        new("/Themes/Launcher.Light.xaml", UriKind.Relative);
 
     private static readonly Uri LauncherDarkPalette =
-        new("/DevEnv;component/Themes/Launcher.Dark.xaml", UriKind.Relative);
+        new("/Themes/Launcher.Dark.xaml", UriKind.Relative);
 
     /// <summary>是否已经预热过：预热后视觉树已构建，首次打开不再临时创建。</summary>
     public bool IsPrewarmed { get; private set; }

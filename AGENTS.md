@@ -9,7 +9,7 @@
 
 | 路径 | 角色 |
 |------|------|
-| `DevEnv/` | 主程序（`WinExe`，WPF）：全部界面、托盘、全局热键、剪贴板轮询、可选组件入口与自研自更新；**程序集名 / 进程名为 `DevEnv`**（产出 `DevEnv.exe`） |
+| `DevEnv/` | 主程序（`WinExe`，WPF）：全部界面、托盘、全局热键、剪贴板轮询、可选组件入口与自研自更新；**程序集名 / 进程名为 `燧岚开发盒子`**（产出 `燧岚开发盒子.exe`） |
 | `DevEnv.Core/` | 应用服务层（普通类库）：数据持久化，以及熔岩 / 网络 / 进程 / 剪贴板 / 翻译 / 右键菜单 / 更新等业务编排，按功能分 `LavaEnv/`、`NetworkWatch/`、`ProcessWatch/`、`Clipboard/`、`Translator/` 子目录；界面**进程内直调**，没有 HTTP |
 | `DevEnv.Tests/` | 单元测试工程（xunit 2.9 + Microsoft.NET.Test.Sdk）：只引用 `DevEnv.Core`，覆盖纯逻辑、序列化与文件/路径处理；`make test` 执行，CI 发版前也会跑一遍 |
 | `website/` | Vue 3 + Vite 官网与文档站（首页 + `guide/**/*.md` 文档 + `/downloads` 软件下载站，正文由 markdown-it 渲染；下载站数据在 `src/data/software.json`）→ Cloudflare Pages，项目名 `devbox-docs`，站点 https://devenv.cn/ |
@@ -42,7 +42,7 @@
 - **自检探针**：SigXor 有 33 个 XAML（7 个窗口 + 15 个预览视图 + 7 个 WebView2 宿主，另有 3 个设置视图与 `SigXorStyles`），而 WPF 的 XAML 异常是静默的（AGENTS.md 第 12 条），靠肉眼点菜单不可靠。改动模块后跑：
 
  ```bash
- DevEnv\bin\Release\net10.0-windows\DevEnv.exe --sigxor-check %TEMP%\sigxor.txt
+ DevEnv\bin\Release\net10.0-windows\燧岚开发盒子.exe --sigxor-check %TEMP%\sigxor.txt
  ```
 
  三组探针：窗口 / 视图能否加载、预览内容能否渲染、深浅主题切换是否生效。单个探针也有独立开关：`--sigxor-smoke` / `--sigxor-preview-smoke` / `--sigxor-theme-smoke`。合并设置对话框后另有 `--settings-check`：验证设置窗口平铺的「常规」「快捷键」「语音与截屏」「服务与模型」四个页签都能加载并切换，同时验证独立的「关于与帮助」模态窗口能显示且包含检查更新按钮。
@@ -56,7 +56,7 @@
 
 ### 可选组件与自更新
 
-- **基础包只带 Magick.NET 等核心依赖**。以下三类重依赖不在 `DevEnv.exe` 里，改为从 GitHub Release 的组件 zip 按需安装：
+- **基础包只带 Magick.NET 等核心依赖**。以下三类重依赖不在 `燧岚开发盒子.exe` 里，改为从 GitHub Release 的组件 zip 按需安装：
   - `office`：`DocumentFormat.OpenXml`（Office 结构化预览，下载约 2 MB，安装后约 8.5 MB）
   - `ocr`：`RapidOcrNet` + `SkiaSharp` + `Clipper2` + `System.Numerics.Tensors` + `onnxruntime`（下载约 12 MB，安装后约 30 MB）
   - `voice`：`org.k2fsa.sherpa.onnx` + `onnxruntime`（下载约 8 MB，安装后约 21 MB）
@@ -64,8 +64,8 @@
 - 组件清单 `components.json` 与组件 zip 放在 GitHub Release；App 通过 `https://github.com/pengcunfu/devenv.cn/releases/latest/download/components.json` 读取，支持 `urls` 数组回退镜像，`DEVENV_COMPONENTS_MANIFEST` 可覆盖地址。安装目录是 `%LOCALAPPDATA%\DevEnv\Components\<id>\<version>`，状态在 `state.json`；下载校验 SHA256，解压做 zip-slip 校验。
 - 运行时由 `DevEnv.Core/Components/ComponentLoader` 的默认 `AssemblyLoadContext.Resolving` 从组件目录加载托管 DLL；**不要**调用 `SetDefaultDllDirectories` 改进程级 DLL 搜索路径。OCR / 语音各自目录内带完整 `onnxruntime` 闭包（同一版本），原生 DLL 与托管 DLL 放在同一个组件目录。
 - 缺组件时：Office 结构化预览自动降级到 WebView2 网页引擎并在提示面板给安装入口；截图 OCR / 语音输入给出“请到 设置 → 服务与模型 下载”的提示，不构造引擎；语音自动启动在组件缺失时直接跳过。
-- **不再使用 Velopack**。发布物是便携 `DevEnv-<ver>-win-x64.zip`（exe + `Resources/` + 许可证），解压即用；自研更新器在 `DevEnv.Core/Updates/`，流程是 `latest.json` → 下载 zip + SHA256 → 解压暂存 → 启动 `DevEnv.exe --updater apply --payload <staging> --pid <pid> --to <ver>` → 旧进程退出后备份 `DevEnv.exe` 与 `Resources/`、覆盖载荷、启动新版；新版启动成功写 `.update_ok`，30~45 秒看门狗未见标记或进程提前退出则恢复 `.bak` 并重启旧版。日志在 `%LOCALAPPDATA%\DevEnv\updater.log`。
-- `UpdateService.CanUpdate` 只在便携目录可写、不是 `DevEnv.dll` 开发构建、也不是旧 Velopack `current\` 布局时为 true；否则关于页提示手动下载。旧 Velopack 用户需要一次性下载便携 zip 迁移。
+- **不再使用 Velopack**。发布物是便携 `DevEnv-<ver>-win-x64.zip`，**zip 内只有 `燧岚开发盒子.exe` + `NOTICE`**，解压即用：图标、熔岩配置模板、`Resources/tools/7zr.exe` 与 `LICENSE` 都作为 `bundled/...` 嵌入资源编译进 exe，由 `DevEnv.Core/BundledResources` 在首次使用时解压到 `%LOCALAPPDATA%\DevEnv\BundledResources\{内容指纹}`（同指纹目录直接复用，旧指纹目录隔 1 小时清理），托盘 / 窗口图标、系统工具 PNG、软件目录与进程定义、config / mirrors 模板、7z 解压都从这里取路径；不要改回往发布目录写 `Resources/`。自研更新器在 `DevEnv.Core/Updates/`，流程是 `latest.json` → 下载 zip + SHA256 → 解压暂存 → 启动 `燧岚开发盒子.exe --updater apply --payload <staging> --pid <pid> --to <ver>` → 旧进程退出后备份 exe（旧包若有 `Resources/` 也一并备份），覆盖载荷、启动新版；新版启动成功写 `.update_ok`，30~45 秒看门狗未见标记或进程提前退出则恢复 `.bak` 并重启旧版，升级成功后删除旧 `Resources/` 残留。日志在 `%LOCALAPPDATA%\DevEnv\updater.log`。
+- `UpdateService.CanUpdate` 只在便携目录可写、不是 `燧岚开发盒子.dll` 开发构建、也不是旧 Velopack `current\` 布局时为 true；否则关于页提示手动下载。旧 Velopack 用户需要一次性下载便携 zip 迁移。
 
 ### 启动器（Launchpad）
 
@@ -82,7 +82,7 @@
 - 数据仍走 `ShortcutService`；原先的 `AppsView` / `FoldersView` / `WebsView` 与对应 ViewModel **已删除**，不要再恢复卡片页。
 - `DEVENV_START_PAGE=tools|utility|builtin` 经 `ShortcutWindowHost` 路由：`tools` 打开启动器并展开「系统工具」菜单，`builtin` 展开「内置工具」菜单，`utility` 展开「实用工具」菜单；`DEVENV_START_PAGE=devenv|lava` 由 `App.OpenFeatureOrLauncher` 显示主窗口并切到对应工作区，`network|processes|services|ports|speed|net-repair` 由 `App.OpenFeatureOrLauncher` → `ToolWindowHost.Open`。启动器窗口单实例、非模态、非置顶。
 - 图标：贴近 Windows 11 开始菜单「已固定」——卡片格 **90 × 112**、图标 **48px**（普通应用不套灰底板，文件夹磁贴才有圆角底板）、标题**最多两行换行**（固定 32 DIP 高，超出省略）；悬停 / 选中为抬升白底圆角（无描边、不缩放）。`IconHelper.ExtractExecutableIcon` 仍优先提取 256px，旧版 32px 缓存会在打开时自动升级。内置工具用品牌色圆角底 + 白色 Segoe MDL2 字形；文件夹卡片用资源管理器里的文件夹图标（`IconHelper.EnsureFolderIcon` 走 Shell 大图标列表取 256px，文件夹属性里的自定义图标同样生效，右键「刷新图标」可重新读取），其余缺图标回退灰色 `KindGlyph`。网站卡片优先用 Edge 的站点图标：`EdgeFavoritesService` 读取 `%LOCALAPPDATA%\Microsoft\Edge*\User Data\<profile>\Bookmarks` 与 `Favicons`（SQLite，只读），按精确网址、同源、同主机匹配收藏，未收藏时复用 Edge 已缓存的同站 favicon；结果缓存在 `icons\edge_<hash>.png`，5 分钟缓存，右键「刷新图标」强制重读；Edge 未安装或数据库被占用时静默保留原抓取图标。
-- 自检：`DevEnv\bin\Release\net10.0-windows\DevEnv.exe --shortcuts-check %TEMP%\shortcuts.txt`，验证启动器窗口加载、系统工具 / 内置工具 / 实用工具菜单栏分类与工具完整性、设置入口、内容区承载开发环境 / 熔岩环境与工作区切换、工具栏熔岩「工具」菜单、`DEVENV_START_PAGE=tools|builtin|utility` 路由（三者都应展开对应菜单）与 `lava|devenv` 工作区路由、主窗口非置顶、失去焦点不自动隐藏，以及数据绑定错误（WPF 的 XAML / 绑定异常是静默的）。
+- 自检：`DevEnv\bin\Release\net10.0-windows\燧岚开发盒子.exe --shortcuts-check %TEMP%\shortcuts.txt`，验证启动器窗口加载、系统工具 / 内置工具 / 实用工具菜单栏分类与工具完整性、设置入口、内容区承载开发环境 / 熔岩环境与工作区切换、工具栏熔岩「工具」菜单、`DEVENV_START_PAGE=tools|builtin|utility` 路由（三者都应展开对应菜单）与 `lava|devenv` 工作区路由、主窗口非置顶、失去焦点不自动隐藏，以及数据绑定错误（WPF 的 XAML / 绑定异常是静默的）。
 
 ### 功能工具窗（独立入口）
 
@@ -90,10 +90,10 @@
 - 新增功能工具时：在 `ToolWindowHost.Tools` 注册视图工厂，并在 `ShortcutLauncherViewModel.BuiltinToolDefinitions`（环境 / 监控 / 窗口入口）或 `UtilityToolDefinitions`（实用工具，只进顶部菜单）加一条（含分类 / 字形 / 底色）；`HostCallbacks.OnActivateTab` 与 `DEVENV_START_PAGE` 对已注册 id 直接 `ToolWindowHost.Open`。
 - 全局热键挂在 `App` 启动时创建的**隐藏 HWND**（`_hotkeyWindow`）上，不再依赖功能窗。托盘「显示主窗口」、单击托盘、`Ctrl+Alt+D`、二次启动只打开**启动器**；翻译窗 / 剪贴板窗的 owner 在启动器可见时挂到启动器，否则不挂。
 - `OnShowDevelopmentWindow` / `OnShowMonitorWindow` 仅作兼容：分别显示主窗口（开发环境）与打开 `network` 工具窗。
-- 自检：`DevEnv\bin\Release\net10.0-windows\DevEnv.exe --windows-check %TEMP%\windows.txt`，验证已注册的功能工具（含启动项管理、C 盘清理与右键菜单管理等）都能打开、重复打开复用同一实例。
+- 自检：`DevEnv\bin\Release\net10.0-windows\燧岚开发盒子.exe --windows-check %TEMP%\windows.txt`，验证已注册的功能工具（含启动项管理、C 盘清理与右键菜单管理等）都能打开、重复打开复用同一实例。
 - 右键菜单管理分「已有菜单」「自定义项」两页。已有菜单读取 HKCR 的 `*` / `Directory` / `Directory\Background` / `DesktopBackground` / `AllFilesystemObjects` 下 `shell` 与 `shellex\ContextMenuHandlers`；命令项通过 HKCU 影子键写 `LegacyDisable` 禁用，COM 扩展通过 `HKCU\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked` 写 CLSID 禁用，均不需要管理员。删除前用 `reg export` 备份到 `文档\FNSoftware\DevEnv\ContextMenu\backups\`，HKLM 项走提权子进程。自定义项作用域是文件 / 文件夹 / 文件夹空白处 / 桌面，分别对应 `*` / `Directory` / `Directory\Background` / `DesktopBackground`；不要把桌面写成 `Directory\Background`。
-- **断网修复**（`net-repair`）入口在「实用工具 → 系统维护」，诊断（网卡 / 网关 / 外网 / DNS / 代理 / Hosts / 劫持）只读，修复按需提权：普通权限下由 `DevEnv.exe --network-repair-apply <请求文件>` 子进程执行 `netsh` / `powershell` / `sc.exe` 并回写 JSON 结果，主程序不整体提权。Hosts 清理先备份到 `文档\FNSoftware\DevEnv\NetworkRepair\hosts\`，历史在 `history.json`；Winsock / TCP-IP 重置需要在结果里标记「重启后生效」。自检：`--network-repair-check %TEMP%\netrepair.txt`（只读检测 + 工具窗加载 + 自动诊断）。
-- **ARP 防护**（`arp-guard`）入口在「实用工具 → 系统维护」，属于自研的 ARP 欺骗检测与静态绑定防护：`DevEnv.Core/ArpGuard/{Models,Native,Services}` 用 `GetIpNetTable` 读取 IPv4 ARP 表，用 `CreateIpNetEntry` / `SetIpNetEntry` / `DeleteIpNetEntry` 写静态条目（需要管理员），用 `SendARP` 做网关探测与 /24 扫描；`ArpTableAnalyzer` 是纯逻辑，比对网关基线（`settings.json` 的 `Gateways`）与静态绑定，识别网关 MAC 变化、绑定被改写、同一 MAC 多 IP、组播 / 空 MAC 等。监控由 `ArpGuardService` 的后台循环执行（随程序启动按 `AutoStart` 开启，只读不写）；写静态条目在普通权限下走 `DevEnv.exe --arp-guard-apply <请求文件>` 提权子进程，不做整程序提权。网关 MAC 首次监控时自动记为基线（网关 MAC 同时对应其他 IP 时不记），路由器更换后用窗口里的「重新学习网关基线」更新。数据目录 `文档\FNSoftware\DevEnv\ArpGuard\`（`settings.json` / `events.json`）；托盘气泡经 `HostCallbacks.OnArpThreatDetected`。只做轮询 ARP 表与静态绑定，不抓包、不装驱动，IPv4 专用。自检：`--arp-guard-check %TEMP%\arpguard.txt`。
+- **断网修复**（`net-repair`）入口在「实用工具 → 系统维护」，诊断（网卡 / 网关 / 外网 / DNS / 代理 / Hosts / 劫持）只读，修复按需提权：普通权限下由 `燧岚开发盒子.exe --network-repair-apply <请求文件>` 子进程执行 `netsh` / `powershell` / `sc.exe` 并回写 JSON 结果，主程序不整体提权。Hosts 清理先备份到 `文档\FNSoftware\DevEnv\NetworkRepair\hosts\`，历史在 `history.json`；Winsock / TCP-IP 重置需要在结果里标记「重启后生效」。自检：`--network-repair-check %TEMP%\netrepair.txt`（只读检测 + 工具窗加载 + 自动诊断）。
+- **ARP 防护**（`arp-guard`）入口在「实用工具 → 系统维护」，属于自研的 ARP 欺骗检测与静态绑定防护：`DevEnv.Core/ArpGuard/{Models,Native,Services}` 用 `GetIpNetTable` 读取 IPv4 ARP 表，用 `CreateIpNetEntry` / `SetIpNetEntry` / `DeleteIpNetEntry` 写静态条目（需要管理员），用 `SendARP` 做网关探测与 /24 扫描；`ArpTableAnalyzer` 是纯逻辑，比对网关基线（`settings.json` 的 `Gateways`）与静态绑定，识别网关 MAC 变化、绑定被改写、同一 MAC 多 IP、组播 / 空 MAC 等。监控由 `ArpGuardService` 的后台循环执行（随程序启动按 `AutoStart` 开启，只读不写）；写静态条目在普通权限下走 `燧岚开发盒子.exe --arp-guard-apply <请求文件>` 提权子进程，不做整程序提权。网关 MAC 首次监控时自动记为基线（网关 MAC 同时对应其他 IP 时不记），路由器更换后用窗口里的「重新学习网关基线」更新。数据目录 `文档\FNSoftware\DevEnv\ArpGuard\`（`settings.json` / `events.json`）；托盘气泡经 `HostCallbacks.OnArpThreatDetected`。只做轮询 ARP 表与静态绑定，不抓包、不装驱动，IPv4 专用。自检：`--arp-guard-check %TEMP%\arpguard.txt`。
 
 ### 启动器与开始菜单
 
@@ -129,7 +129,7 @@ make deploy-web                   # 官网 / 文档站构建并部署到 Cloudfl
 3. **`Makefile` 必须保持纯 ASCII**。GNU Make 在 Windows 上会转码 makefile 里的非 ASCII 文本，UTF-8 注释和字符串在 `make help` 里会变成乱码。自检：`LC_ALL=C grep -c '[^ -~\t]' Makefile` 结果必须是 `0`。中文说明写到脚本或文档里，不要写进 Makefile。
 4. **版本号有三处单一事实来源，必须同改**：`VERSION`、`DevEnv/DevEnv.csproj`（`Version` / `AssemblyVersion` / `FileVersion` / `InformationalVersion`，后两者形如 `X.Y.Z.0`）、`CHANGELOG.md` 里的 `## [x.y.z] - 日期`。改完跑 `make verify`；CI 会重复校验同一件事，不一致就构建失败。
 5. **构建产物保留在各项目目录**。使用 .NET SDK 默认的 `<项目目录>/bin/`、`<项目目录>/obj/`，不要通过 `Directory.Build.props` 或 csproj 重定向到仓库根目录；仓库不保留 `global.json`，使用本机安装且支持 .NET 10 的 SDK。根目录的 `Directory.Build.props` 只放跨项目共用的构建开关（当前只有本机 `NuGetAudit=false`，CI 仍开启审计），不要在里面重定向输出目录。
-6. **品牌、显示名与程序标识不是一回事**：品牌名为 **FireNeb**；界面文案 / `Product` / 托盘用「燧岚开发盒子」；英文名、程序集名、进程名、Release 资产前缀、用户数据目录固定为 `DevEnv`（`文档\FNSoftware\DevEnv`，产出 `DevEnv.exe`）。项目目录为 `DevEnv` / `DevEnv.Core`，命名空间为 `DevEnv.Host` / `DevEnv.Core`。旧版用户数据在 `文档\FNSoftware\DevBox` 时，启动时会迁入 `data.json` / `icons`。
+6. **品牌、显示名与程序标识不是一回事**：品牌名为 **FireNeb**；界面文案 / `Product` / 托盘 / **程序集名 / 进程名 / 产物** 都是「燧岚开发盒子」（产出 `燧岚开发盒子.exe`，代码里用 `DevEnv.Core.HostIdentity` 取文件名，不要另写字面量）；项目目录仍为 `DevEnv` / `DevEnv.Core`，命名空间为 `DevEnv.Host` / `DevEnv.Core`；**用户数据目录、本地缓存、Release 资产前缀、仓库与域名继续用 `DevEnv`**（`文档\FNSoftware\DevEnv`、`%LOCALAPPDATA%\DevEnv`）。旧版用户数据在 `文档\FNSoftware\DevBox` 时，启动时会迁入 `data.json` / `icons`。
 7. **构建产物不入库**。`website/` 的 `.gitignore` 已忽略 `node_modules`、`dist` 等；`DevEnv.Core/LavaEnv/Resources/tools/7zr.exe` 是**故意入库**的例外（缺了它，CI 全新克隆构建出的安装包无法解压 7z / tar.gz）。
 8. **全局热键跟随宿主生命周期**：主窗句柄就绪后注册，窗口关闭时释放；句柄重建时需 `Rebind` 补注册。
 9. **改功能就同步文档**：模块级改动更新 `website/guide/` 下对应指南与 `CHANGELOG.md`；发版流程见 `website/guide/releases.md`。

@@ -22,7 +22,7 @@ make run
 
 `make run` 内部调用 `dotnet run`：有改动时增量编译后启动，没有改动时直接启动，因此不必先执行 `make build`。
 
-编译产物位于各项目自己的 `bin/`、`obj/` 目录，例如 `DevEnv/bin/Release/net10.0-windows/DevEnv.exe`、`DevEnv.Core/bin/Release/net10.0-windows/`。`make clean` 会清理各项目产物，并兼容清理旧的仓库根目录 `bin/`、`obj/` 残留。
+编译产物位于各项目自己的 `bin/`、`obj/` 目录，例如 `DevEnv/bin/Release/net10.0-windows/燧岚开发盒子.exe`、`DevEnv.Core/bin/Release/net10.0-windows/`。`make clean` 会清理各项目产物，并兼容清理旧的仓库根目录 `bin/`、`obj/` 残留。
 
 设置 `DarkMode` 为 true（或在「设置」对话框中勾选深色模式）即可切换深色主题。调试时可用环境变量直接启动到指定页：`DEVENV_START_PAGE=lava make run`。
 
@@ -47,7 +47,7 @@ dotnet publish DevEnv/DevEnv.csproj ^
   -o ./publish/win-x64
 ```
 
-在 `publish/win-x64` 目录运行 `DevEnv.exe`。
+在 `publish/win-x64` 目录运行 `燧岚开发盒子.exe`。发布目录只有 **exe + NOTICE**：图标、熔岩配置模板、`7zr.exe` 与 LICENSE 都嵌在 exe 里，首次使用时解压到 `%LOCALAPPDATA%\DevEnv\BundledResources\`，不需要旁边的 `Resources/` 或 WebView2 XML 文档。
 
 ### 本地打包便携发布（可选）
 

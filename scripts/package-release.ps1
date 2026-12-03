@@ -32,6 +32,15 @@ if (-not (Test-Path $versionPath)) {
 }
 $semver = (Get-Content $versionPath -Raw).Trim()
 
+# Keep this script ASCII-only for Windows PowerShell 5.1; read the exe name
+# from the project instead of duplicating the Chinese AssemblyName here.
+[xml]$projectXml = [System.IO.File]::ReadAllText($project, [System.Text.Encoding]::UTF8)
+$assemblyName = $projectXml.Project.PropertyGroup.AssemblyName
+if (-not $assemblyName) {
+    Write-Error "AssemblyName not found in $project"
+    exit 1
+}
+
 if (-not $OutputDir) {
     $OutputDir = Join-Path $root 'publish\release'
 }
@@ -79,16 +88,34 @@ if ($LASTEXITCODE -ne 0) { throw "package-components.ps1 failed" }
 Write-Host "== 4/4 打包便携程序 =="
 $appStage = Join-Path $OutputDir "app\DevEnv-$semver-$Runtime"
 New-Item -ItemType Directory -Force -Path $appStage | Out-Null
-Copy-Item -LiteralPath (Join-Path $appPublish 'DevEnv.exe') -Destination $appStage -Force
-foreach ($item in @('Resources', 'LICENSE', 'NOTICE')) {
-    $source = Join-Path $appPublish $item
-    if (Test-Path $source) {
-        Copy-Item -LiteralPath $source -Destination $appStage -Recurse -Force
-    }
+Copy-Item -LiteralPath (Join-Path $appPublish "$assemblyName.exe") -Destination $appStage -Force
+# 便携包只有 exe + NOTICE；图标 / 配置 / 7zr / LICENSE 都已嵌入 exe。
+$notice = Join-Path $appPublish 'NOTICE'
+if (Test-Path $notice) {
+    Copy-Item -LiteralPath $notice -Destination $appStage -Force
 }
 
 $appZip = Join-Path $OutputDir "DevEnv-$semver-$Runtime.zip"
-Compress-Archive -Path (Join-Path $appStage '*') -DestinationPath $appZip -Force
+# Compress-Archive writes non-ASCII entry names in the system ANSI codepage,
+# which garbles the Chinese exe name. Use ZipArchive so entry names are UTF-8.
+Add-Type -AssemblyName System.IO.Compression
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+if (Test-Path $appZip) { Remove-Item -LiteralPath $appZip -Force }
+$zipStream = [System.IO.File]::Create($appZip)
+$zip = New-Object System.IO.Compression.ZipArchive($zipStream, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($file in Get-ChildItem -LiteralPath $appStage -File) {
+        $entry = $zip.CreateEntry($file.Name, [System.IO.Compression.CompressionLevel]::Optimal)
+        $entryStream = $entry.Open()
+        try {
+            $fileStream = [System.IO.File]::OpenRead($file.FullName)
+            try { $fileStream.CopyTo($entryStream) } finally { $fileStream.Dispose() }
+        } finally { $entryStream.Dispose() }
+    }
+} finally {
+    $zip.Dispose()
+    $zipStream.Dispose()
+}
 $appHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $appZip).Hash.ToLower()
 $appSize = (Get-Item -LiteralPath $appZip).Length
 "$appHash  $(Split-Path -Leaf $appZip)" | Set-Content -LiteralPath "$appZip.sha256" -Encoding ASCII

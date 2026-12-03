@@ -27,7 +27,7 @@ public sealed class ComponentStore
 
     /// <param name="rootDirectory">组件安装根目录；为空时使用 <c>%LOCALAPPDATA%\DevEnv\Components</c>。</param>
     /// <param name="baseDirectory">
-    /// 仅测试使用：注入宿主输出目录，绕过「入口程序集必须是 DevEnv」的判定，
+    /// 仅测试使用：注入宿主输出目录，绕过「入口程序集必须是燧岚开发盒子」的判定，
     /// 以便验证开发构建从 <c>runtimes\&lt;rid&gt;\native</c> 探测组件的逻辑。
     /// </param>
     public ComponentStore(string? rootDirectory = null, string? baseDirectory = null)
@@ -115,10 +115,10 @@ public sealed class ComponentStore
             : null;
     }
 
-    /// <summary>只有非单文件的 DevEnv 宿主（开发运行 / 完整发布）才把输出目录当作组件来源。</summary>
+    /// <summary>只有非单文件的宿主（开发运行 / 完整发布）才把输出目录当作组件来源。</summary>
     private static bool IsHostOutput =>
-        string.Equals(Assembly.GetEntryAssembly()?.GetName().Name, "DevEnv", StringComparison.OrdinalIgnoreCase)
-        && File.Exists(Path.Combine(AppContext.BaseDirectory, "DevEnv.dll"));
+        string.Equals(Assembly.GetEntryAssembly()?.GetName().Name, HostIdentity.Name, StringComparison.OrdinalIgnoreCase)
+        && File.Exists(Path.Combine(AppContext.BaseDirectory, HostIdentity.AssemblyFileName));
 
     /// <summary>
     /// 组件的关键文件是否齐全。托管 DLL 在输出目录根部；onnxruntime 之类的原生依赖由

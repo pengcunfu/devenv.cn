@@ -8,7 +8,7 @@ namespace DevEnv.Host.SigXor.Diagnostics;
 
 /// <summary>
 /// 窗口 / 视图冒烟探针：逐一实例化 SigXor 模块的所有窗口与视图，捕获加载期异常。
-/// 用法：DevEnv.exe --sigxor-smoke [报告路径]
+/// 用法：燧岚开发盒子.exe --sigxor-smoke [报告路径]
 ///
 /// 用途：页面级 XAML 异常在 WPF 里是静默的（AGENTS.md 第 12 条），
 /// 合并进来的 SigXor 有 34 个窗口 / 视图，必须能自动验证。

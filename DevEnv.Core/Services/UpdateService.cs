@@ -216,18 +216,18 @@ public sealed class UpdateService
 
             ComponentInstaller.ExtractZipSafe(zipPath, staging);
 
-            string exe = Path.Combine(staging, "DevEnv.exe");
+            string exe = Path.Combine(staging, HostIdentity.ExecutableFileName);
             if (!File.Exists(exe))
             {
                 string? nested = Directory
-                    .EnumerateFiles(staging, "DevEnv.exe", SearchOption.AllDirectories)
+                    .EnumerateFiles(staging, HostIdentity.ExecutableFileName, SearchOption.AllDirectories)
                     .FirstOrDefault();
                 if (nested is null)
-                    throw new InvalidDataException("更新包中缺少 DevEnv.exe");
+                    throw new InvalidDataException($"更新包中缺少 {HostIdentity.ExecutableFileName}");
                 exe = nested;
             }
 
-            return exe == Path.Combine(staging, "DevEnv.exe")
+            return exe == Path.Combine(staging, HostIdentity.ExecutableFileName)
                 ? staging
                 : Path.GetDirectoryName(exe)!;
         }
@@ -248,8 +248,8 @@ public sealed class UpdateService
         if (string.IsNullOrWhiteSpace(installDirectory) || !Directory.Exists(installDirectory))
             return false;
 
-        // 开发构建 / 非单文件发布：目录里有 DevEnv.dll，不能原地替换。
-        if (File.Exists(Path.Combine(installDirectory, "DevEnv.dll")))
+        // 开发构建 / 非单文件发布：目录里有宿主 dll，不能原地替换。
+        if (File.Exists(Path.Combine(installDirectory, HostIdentity.AssemblyFileName)))
             return false;
 
         // 旧 Velopack 安装：current 目录由 Update.exe 管理，不能按便携版替换。

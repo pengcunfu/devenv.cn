@@ -26,8 +26,9 @@
         <ResourceDictionary>
             <!-- 启动器配色：与 Windows 11 开始菜单一致，按系统「应用模式」在浅 / 深之间切换。 -->
             <ResourceDictionary.MergedDictionaries>
-                <ResourceDictionary Source="/DevEnv;component/Themes/LauncherControls.xaml" />
-                <ResourceDictionary Source="/DevEnv;component/Themes/Launcher.Light.xaml" />
+                <!-- 用根路径而不是 <程序集名>;component/…，程序集改名时无需同步。 -->
+                <ResourceDictionary Source="/Themes/LauncherControls.xaml" />
+                <ResourceDictionary Source="/Themes/Launcher.Light.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <!-- 系统工具 / 实用工具叶子项（DataContext 是 LauncherEntry）：图标 + 名称。

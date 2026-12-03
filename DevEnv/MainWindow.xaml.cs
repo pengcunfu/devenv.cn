@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.IO;
 using System.Windows;
 using System.Windows.Media.Imaging;
+using DevEnv.Core;
 using DevEnv.Core.Services;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.ViewModels;
@@ -50,7 +51,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "Resources", "icon.ico");
+            var path = BundledResources.GetPath("icon.ico");
             if (!File.Exists(path))
                 return;
 

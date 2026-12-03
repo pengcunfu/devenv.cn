@@ -1,6 +1,6 @@
 # 燧岚开发盒子
 
-FireNeb 出品的 Windows 开发环境管理工具。产品显示名为 **燧岚开发盒子**，程序集 / 进程名 / 发布资产前缀保持 **DevEnv**，官网/文档域名 **devenv.cn**。
+FireNeb 出品的 Windows 开发环境管理工具。产品显示名、程序集名与进程名均为 **燧岚开发盒子**（`燧岚开发盒子.exe`），发布资产前缀仍为 **DevEnv**，官网/文档域名 **devenv.cn**。
 
 [![Release](https://github.com/pengcunfu/devenv.cn/actions/workflows/release.yml/badge.svg)](https://github.com/pengcunfu/devenv.cn/actions/workflows/release.yml)
 [![Version](https://img.shields.io/github/v/release/pengcunfu/devenv.cn?label=release)](https://github.com/pengcunfu/devenv.cn/releases/latest)
@@ -13,7 +13,7 @@ Windows 上的开发环境管理工具：应用与服务集中管理、熔岩绿
 
 ## 下载与更新
 
-从 [Releases](https://github.com/pengcunfu/devenv.cn/releases/latest) 下载 `DevEnv-<ver>-win-x64.zip` 便携包，解压到任意可写目录后运行 `DevEnv.exe`；目标机需安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)。程序自带自研更新器，可在「设置 → 关于与帮助」检查更新并自动替换重启。Office 结构化预览、OCR 与语音引擎是可选组件，在第一次使用或「设置 → 服务与模型」中按需下载。
+从 [Releases](https://github.com/pengcunfu/devenv.cn/releases/latest) 下载 `DevEnv-<ver>-win-x64.zip` 便携包，解压到任意可写目录后运行 `燧岚开发盒子.exe`；目标机需安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)。程序自带自研更新器，可在「设置 → 关于与帮助」检查更新并自动替换重启。Office 结构化预览、OCR 与语音引擎是可选组件，在第一次使用或「设置 → 服务与模型」中按需下载。
 
 ## 文档
 

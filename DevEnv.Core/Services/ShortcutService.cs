@@ -782,10 +782,10 @@ public sealed class ShortcutService
     #endregion
 }
 
-/// <summary>系统工具图标路径（发布产物里是 Resources/icons/win/&lt;key&gt;.png）。</summary>
+/// <summary>系统工具图标路径（嵌入 exe 的 icons/win/&lt;key&gt;.png，首次使用时解压）。</summary>
 public static class SystemToolIcons
 {
-    public static string Directory { get; } = Path.Combine(AppContext.BaseDirectory, "Resources", "icons", "win");
+    public static string Directory => BundledResources.GetPath("icons/win");
 
     public static string GetIconPath(string key) => Path.Combine(Directory, $"{key}.png");
 

@@ -26,6 +26,15 @@ if (-not (Test-Path $project)) {
     exit 1
 }
 
+# Read the host name from the project so this script stays pure ASCII and
+# keeps working under Windows PowerShell 5.1 (which reads .ps1 as ANSI).
+[xml]$projectXml = [System.IO.File]::ReadAllText($project, [System.Text.Encoding]::UTF8)
+$assemblyName = $projectXml.Project.PropertyGroup.AssemblyName
+if (-not $assemblyName) {
+    Write-Error "AssemblyName not found in $project"
+    exit 1
+}
+
 if (-not $OutputDir) {
     $OutputDir = Join-Path $root "publish\$Runtime"
 }
@@ -42,7 +51,7 @@ if (Test-Path $OutputDir) {
     catch {
         Write-Error @"
 Unable to clean output directory (files may be in use): $OutputDir
-Close any running DevEnv.exe, then retry.
+Close any running $assemblyName.exe, then retry.
 $($_.Exception.Message)
 "@
         exit 1
@@ -71,7 +80,7 @@ if (-not $NoSingleFile) {
     )
 }
 
-Write-Host "Publishing DevEnv $semver ($Configuration, $Runtime, framework-dependent)..."
+Write-Host "Publishing $assemblyName $semver ($Configuration, $Runtime, framework-dependent)..."
 Write-Host "dotnet $($publishArgs -join ' ')"
 & dotnet @publishArgs
 if ($LASTEXITCODE -ne 0) {
@@ -79,14 +88,16 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-$exe = Join-Path $OutputDir 'DevEnv.exe'
+$exe = Join-Path $OutputDir "$assemblyName.exe"
 if (-not (Test-Path $exe)) {
-    Write-Error "DevEnv.exe not found at $exe"
+    Write-Error "$assemblyName.exe not found at $exe"
     exit 1
 }
 
-# Strip PDBs to shrink the distribution package
+# Strip PDBs and NuGet XML docs to keep the portable layout to exe + NOTICE.
 Get-ChildItem -Path $OutputDir -Filter '*.pdb' -Recurse -ErrorAction SilentlyContinue |
+    Remove-Item -Force
+Get-ChildItem -Path $OutputDir -Filter '*.xml' -File -ErrorAction SilentlyContinue |
     Remove-Item -Force
 
 # 可选组件运行时资源：models 是 RapidOcrNet 的 AfterPublish 目标直接拷进来的，
@@ -95,6 +106,12 @@ $modelsDir = Join-Path $OutputDir 'models'
 if (Test-Path $modelsDir) { Remove-Item -Path $modelsDir -Recurse -Force }
 Get-ChildItem -Path $OutputDir -Filter 'onnxruntime*.lib' -File -ErrorAction SilentlyContinue |
     Remove-Item -Force
+
+# 图标 / 熔岩配置 / 7zr / LICENSE 已嵌入 exe；发布目录只留 exe + NOTICE。
+foreach ($name in @('Resources', 'LICENSE')) {
+    $path = Join-Path $OutputDir $name
+    if (Test-Path $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+}
 
 $sizeMb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
 Write-Host "OK: $exe ($sizeMb MB)"

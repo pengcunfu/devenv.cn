@@ -41,7 +41,7 @@
 
 ## 权限与数据
 
-普通权限下也可以诊断；需要管理员的修复会自动弹出 UAC，由 `DevEnv.exe --network-repair-apply` 子进程执行，主程序本身不会整体提权。取消 UAC 时本次修复不会执行。
+普通权限下也可以诊断；需要管理员的修复会自动弹出 UAC，由 `燧岚开发盒子.exe --network-repair-apply` 子进程执行，主程序本身不会整体提权。取消 UAC 时本次修复不会执行。
 
 修复历史与 hosts 备份保存在 `文档\FNSoftware\DevEnv\NetworkRepair\`，hosts 备份在它的 `hosts\` 子目录。
 
@@ -59,7 +59,7 @@ Winsock 与 TCP/IP 重置需要重启电脑后完全生效。修复完成后按�
 ## 自检
 
 ```bash
-DevEnv\bin\Release\net10.0-windows\DevEnv.exe --network-repair-check %TEMP%\netrepair.txt
+DevEnv\bin\Release\net10.0-windows\燧岚开发盒子.exe --network-repair-check %TEMP%\netrepair.txt
 ```
 
 探针只做只读检测（适配器、DNS、代理、Hosts 与历史记录），打开工具窗并等待一次自动诊断完成，不会修改系统。

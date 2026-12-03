@@ -10,7 +10,7 @@ namespace DevEnv.Host.SigXor.Diagnostics;
 /// <summary>
 /// 设置对话框探针：打开合并后的设置窗口，验证平铺的五页签都能加载并正确切换。
 ///
-/// 用法：DevEnv.exe --settings-check [报告路径]
+/// 用法：燧岚开发盒子.exe --settings-check [报告路径]
 ///
 /// 为什么单独探针：设置窗口的页签内容是运行时注入的（SigXor 模块提供），
 /// XAML 本身不报错，只有真正显示出来、切换页签才知道内容是否正常。

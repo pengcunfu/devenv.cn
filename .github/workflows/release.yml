@@ -126,7 +126,7 @@ jobs:
       - name: Run tests
         run: dotnet test DevEnv.Tests/DevEnv.Tests.csproj -c Release --nologo
 
-      # 便携发布：瘦身单文件 exe + Resources + 3 个组件 zip + latest.json/components.json。
+      # 便携发布：瘦身单文件 exe（含嵌入图标 / 配置 / 7zr）+ 3 个组件 zip + latest.json/components.json。
       # package-release.ps1 内部会再跑一次完整发布到 staging，用于提取组件运行时资产。
       - name: Package portable release
         shell: pwsh
@@ -156,7 +156,8 @@ jobs:
             if (-not (Test-Path $path)) { throw "发布产物缺失: $path" }
           }
 
-          $exe = Join-Path $releaseDir 'app-publish\DevEnv.exe'
+          $assemblyName = ([xml]([System.IO.File]::ReadAllText('DevEnv/DevEnv.csproj', [System.Text.Encoding]::UTF8))).Project.PropertyGroup.AssemblyName
+          $exe = Join-Path $releaseDir "app-publish\$assemblyName.exe"
           if (-not (Test-Path $exe)) { throw "瘦身 exe 缺失: $exe" }
           $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
           if ($info.ProductVersion -notlike "$version*") {
@@ -164,7 +165,7 @@ jobs:
           }
           $exeMb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
           if ($exeMb -ge 70) { throw "瘦身 exe 仍然过大: $exeMb MB（目标 < 60 MB）" }
-          Write-Host "✓ DevEnv.exe ProductVersion: $($info.ProductVersion), $exeMb MB"
+          Write-Host "✓ $assemblyName.exe ProductVersion: $($info.ProductVersion), $exeMb MB"
 
           $manifest = Get-Content "$releaseDir/latest.json" -Raw | ConvertFrom-Json
           if ($manifest.version -ne $version -or -not $manifest.url -or -not $manifest.sha256) {

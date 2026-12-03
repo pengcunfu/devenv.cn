@@ -4,8 +4,8 @@ using System.Text;
 namespace DevEnv.Core.Updates;
 
 /// <summary>
-/// 自研更新/回滚器：以 <c>DevEnv.exe --updater apply|rollback ...</c> 的第二个进程运行，
-/// 不依赖任何外部库。等待主进程退出 → 备份 exe 与 Resources → 覆盖新版载荷 → 启动新版并看门狗校验；
+/// 自研更新/回滚器：以 <c>燧岚开发盒子.exe --updater apply|rollback ...</c> 的第二个进程运行，
+/// 不依赖任何外部库。等待主进程退出 → 备份 exe（及旧版 Resources）→ 覆盖新版载荷 → 启动新版并看门狗校验；
 /// 新版 45 秒内没有写 <c>.update_ok</c> 或提前退出时恢复备份并重启旧版。
 /// </summary>
 public static class Updater
@@ -72,6 +72,7 @@ public static class Updater
         File.Move(exePath, exeBackup);
         Log("已备份旧版 exe");
 
+        // 旧版便携包带 Resources/；新版已嵌入 exe，升级成功后清掉。备份失败时仍只替换 exe。
         bool resourcesBackedUp = false;
         try
         {
@@ -80,12 +81,11 @@ public static class Updater
                 TryDeleteDirectory(resourcesBackup);
                 Directory.Move(resources, resourcesBackup);
                 resourcesBackedUp = true;
-                Log("已备份 Resources");
+                Log("已备份旧版 Resources");
             }
         }
         catch (Exception ex)
         {
-            // 资源目录被占用时仍然可以只替换 exe；本次跳过 Resources，避免覆盖一半。
             Log("备份 Resources 失败：" + ex.Message);
         }
 
@@ -122,6 +122,9 @@ public static class Updater
             if (File.Exists(UpdatePaths.MarkerPath))
             {
                 TryDeleteFile(UpdatePaths.MarkerPath);
+                // 新版就绪：旧 Resources 已无用（图标 / 7zr 都在 exe 里）。
+                TryDeleteDirectory(resourcesBackup);
+                TryDeleteDirectory(resources);
                 Log("新版本就绪，更新成功");
                 return 0;
             }

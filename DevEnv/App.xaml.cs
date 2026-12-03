@@ -521,7 +521,7 @@ public partial class App : System.Windows.Application
 
     private static System.Drawing.Icon? LoadAppIcon()
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "Resources", "icon.ico");
+        var path = BundledResources.GetPath("icon.ico");
         try
         {
             return File.Exists(path) ? new System.Drawing.Icon(path) : null;
@@ -793,11 +793,11 @@ public partial class App : System.Windows.Application
         string fileName;
         string arguments;
         // `dotnet run`: ProcessPath is dotnet.exe → relaunch the app assembly under BaseDirectory.
-        // Published single-file: ProcessPath is DevEnv.exe（Assembly.Location 在单文件下为空）。
+        // Published single-file: ProcessPath is 燧岚开发盒子.exe（Assembly.Location 在单文件下为空）。
         if (processPath is not null
             && Path.GetFileNameWithoutExtension(processPath).Equals("dotnet", StringComparison.OrdinalIgnoreCase))
         {
-            var dll = Path.Combine(AppContext.BaseDirectory, "DevEnv.dll");
+            var dll = Path.Combine(AppContext.BaseDirectory, HostIdentity.AssemblyFileName);
             if (!File.Exists(dll))
                 return;
             fileName = processPath;

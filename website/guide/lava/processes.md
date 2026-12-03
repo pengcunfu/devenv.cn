@@ -4,7 +4,7 @@
 
 ## 支持的服务
 
-主界面列表中的程序由 `Resources/processes_config.json` 配置，常见包括：
+主界面列表中的程序由内置的 `processes_config.json` 配置（源码在 `DevEnv.Core/LavaEnv/Resources/`，编译时嵌入 exe），常见包括：
 
 - MySQL、PostgreSQL、Redis、MongoDB
 - MinIO、Nginx、Kafka

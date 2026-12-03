@@ -7,7 +7,7 @@ namespace DevEnv.Host.SigXor.Diagnostics;
 
 /// <summary>
 /// 端到端预览探针：造真实文件，走完整链路加载内容，验证各类文件能渲染出内容视图模型。
-/// 用法：DevEnv.exe --sigxor-preview-smoke [报告路径]
+/// 用法：燧岚开发盒子.exe --sigxor-preview-smoke [报告路径]
 ///
 /// 与 <see cref="SigXorSmokeProbe"/> 的区别：那个只验证「窗口能加载」，
 /// 这个验证「内容能加载」，能抓到 webassets 缺失、模型缺失之类的运行期问题。

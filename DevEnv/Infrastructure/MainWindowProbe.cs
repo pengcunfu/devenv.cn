@@ -12,7 +12,7 @@ namespace DevEnv.Host.Infrastructure;
 /// <summary>
 /// 功能工具窗自检：网络 / 进程 / 服务 / 端口 / 测速 / 启动项 / C 盘清理
 /// 各自作为独立 ToolWindow 打开，互不影响（开发环境与熔岩环境已并入主窗口内容区）。
-/// 用法：<c>DevEnv.exe --windows-check %TEMP%\windows.txt</c>
+/// 用法：<c>燧岚开发盒子.exe --windows-check %TEMP%\windows.txt</c>
 /// </summary>
 public static class MainWindowProbe
 {

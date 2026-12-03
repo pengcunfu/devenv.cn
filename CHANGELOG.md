@@ -24,6 +24,8 @@
 - 新增「ARP 防护」工具：入口在启动器顶部「实用工具 → 系统维护 → ARP 防护」，读取本机 IPv4 ARP 表与各适配器网关，按网关基线识别网关 MAC 变化、静态绑定被改写、网关映射到组播 / 空 MAC、同一 MAC 多 IP 等欺骗特征；可把网关或任意受信地址写成静态 ARP 条目（普通权限下经 `--arp-guard-apply` 提权子进程执行），支持检测到变化后自动恢复绑定、局域网 /24 扫描与事件记录；监控随程序启动自动开启（可在窗口内关闭），设置、网关基线与事件保存在 `文档\FNSoftware\DevEnv\ArpGuard\`，并新增 `--arp-guard-check` 自检探针
 
 ### Changed
+- **便携包只剩 `燧岚开发盒子.exe` + `NOTICE`**：应用 / 系统工具图标、熔岩 `software_config.json` / `processes_config.json` / `config.json` / `mirrors_config.json` 模板与 `7zr.exe` 全部编译进 exe（`EmbeddedResource`），新增 `DevEnv.Core.BundledResources` 首次使用解压到 `%LOCALAPPDATA%\DevEnv\BundledResources\{内容指纹}`；`ResourcePaths` / `SystemToolIcons` / 托盘与窗口图标读取改走该目录，发布脚本清掉 `Resources/`、`LICENSE`（全文在 exe 内）与 WebView2 `.xml` 文档，更新器升级成功后清理旧 `Resources/` 残留
+- 主程序产物、程序集名与进程名由 `DevEnv` 改为产品名 **燧岚开发盒子**（产出 `燧岚开发盒子.exe`）：自更新器、提权子进程、组件开发目录判定与发布脚本统一改用新文件名，代码里以 `DevEnv.Core.HostIdentity` 作为唯一常量；启动器主题资源改用与程序集名无关的根路径 Pack URI。用户数据目录、`%LOCALAPPDATA%` 缓存、Release 资产前缀与仓库地址仍为 `DevEnv`。**旧版 `DevEnv.exe` 无法用旧更新器自动跨文件名替换，需要手动下载一次新包**
 - 仓库地址由 `github.com/pengcunfu/DevEnv` 迁移到 `github.com/pengcunfu/devenv.cn`：`UpdateService` 的 `latest.json` 源、`ComponentInstaller` 的 `components.json` 源、`AppInfo.RepositoryUrl`、`DevEnv.csproj` 的 `RepositoryUrl`、关于页与 SigXor 更新窗链接、README、AGENTS.md、官网指南与文档站导航同步更新，发版脚本默认仓库参数一并改为新地址
 - 主窗口不再在失去焦点或点击窗口外时自动隐藏：切到其它程序、被其它窗口挡在后面后主界面保持可见，只有 `Esc`、用 Win 键打开开始菜单或右键「关闭启动器」才收起；移除 `OutsideClickDismissHook` 与 `Deactivated` 收起逻辑，`--shortcuts-check` 改为验证失焦后主界面仍可见
 - 开发环境并入主窗口：启动器内容区直接显示开发环境服务列表（表格 / 卡片），菜单栏下方新增独立工具栏承载「添加服务」「刷新」「日志目录」与表格 / 卡片视图切换；开发环境不再作为独立工具窗，「内置工具 → 环境」移除该入口，`DEVENV_START_PAGE=devenv` 与旧回调改为显示主窗口；底部任务条左侧显示开发环境操作结果；`--shortcuts-check` / `--windows-check` 同步更新

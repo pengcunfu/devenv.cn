@@ -15,7 +15,7 @@ namespace DevEnv.Host.Infrastructure;
 /// <summary>
 /// ARP 防护自检：验证工具窗能加载、ARP 表能读取、两个页签能切换，
 /// 以及视图没有数据绑定错误（WPF 的 XAML / 绑定异常是静默的）。
-/// 用法：<c>DevEnv.exe --arp-guard-check %TEMP%\arpguard.txt</c>
+/// 用法：<c>燧岚开发盒子.exe --arp-guard-check %TEMP%\arpguard.txt</c>
 /// </summary>
 public static class ArpGuardProbe
 {

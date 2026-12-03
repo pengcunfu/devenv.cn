@@ -10,7 +10,9 @@
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>DevEnv.Host</RootNamespace>
-    <AssemblyName>DevEnv</AssemblyName>
+    <!-- 程序集名 / 进程名 / 产物名就是产品显示名，产出 燧岚开发盒子.exe。
+         用户数据目录仍是 文档\FNSoftware\DevEnv（见 DevEnv.Core.AppPaths），不要跟着改。 -->
+    <AssemblyName>燧岚开发盒子</AssemblyName>
     <Version>1.2.0</Version>
     <AssemblyVersion>1.2.0.0</AssemblyVersion>
     <FileVersion>1.2.0.0</FileVersion>
@@ -55,12 +57,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 运行时按 exe 旁的 Resources/ 读取，必须排除在单文件 bundle 之外 -->
-    <Content Include="Resources\icon.ico" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <Content Include="Resources\icon.png" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <Content Include="Resources\icons\win\*.png" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
-    <!-- Apache-2.0 §4(a)(d)：安装包内必须随附许可证与归属声明 -->
-    <Content Include="..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- 图标嵌入 exe（LogicalName=bundled/...），运行时由 BundledResources 解压到本地缓存。
+         ApplicationIcon 仍用源码里的 icon.ico 写进 PE 资源，发布目录不再带 Resources/。 -->
+    <EmbeddedResource Include="Resources\icon.ico" LogicalName="bundled/icon.ico" />
+    <EmbeddedResource Include="Resources\icons\win\*.png"
+                      LogicalName="bundled/icons/win/%(Filename)%(Extension)" />
+    <!-- Apache-2.0 §4(a)(d)：LICENSE 全文嵌入 exe；NOTICE 随包放在 exe 旁。 -->
+    <EmbeddedResource Include="..\LICENSE" Link="LICENSE" LogicalName="bundled/LICENSE" />
     <Content Include="..\NOTICE" Link="NOTICE" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 

@@ -13,7 +13,7 @@ namespace DevEnv.Host.Infrastructure;
 /// <summary>
 /// 启动器自检：验证主窗口的系统工具菜单栏、设置入口与内置工具分组，
 /// 以及窗口几何、失去焦点不自动隐藏等基本交互。
-/// 用法：<c>DevEnv.exe --shortcuts-check %TEMP%\shortcuts.txt</c>
+/// 用法：<c>燧岚开发盒子.exe --shortcuts-check %TEMP%\shortcuts.txt</c>
 /// </summary>
 public static class ShortcutLauncherProbe
 {
