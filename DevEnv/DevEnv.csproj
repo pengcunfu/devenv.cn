@@ -22,7 +22,7 @@
     <Authors>FireNeb</Authors>
     <Description>Windows 上的开发环境管理工具：多语言运行时切换、系统工具快捷入口、本地/Web 应用与服务集中管理。</Description>
     <PackageLicenseExpression>Apache-2.0</PackageLicenseExpression>
-    <RepositoryUrl>https://github.com/pengcunfu/DevEnv</RepositoryUrl>
+    <RepositoryUrl>https://github.com/pengcunfu/devenv.cn</RepositoryUrl>
     <ApplicationIcon>Resources\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- 自定义 Main：先分发 updater 助手模式，再启动 WPF App（见 Program.cs）。 -->

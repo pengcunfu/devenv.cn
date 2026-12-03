@@ -12,7 +12,7 @@ namespace DevEnv.Core.Components;
 public sealed class ComponentInstaller
 {
     public const string DefaultManifestUrl =
-        "https://github.com/pengcunfu/DevEnv/releases/latest/download/components.json";
+        "https://github.com/pengcunfu/devenv.cn/releases/latest/download/components.json";
     public const string ManifestEnvVar = "DEVENV_COMPONENTS_MANIFEST";
 
     private static readonly HttpClient DefaultHttp = CreateHttpClient();

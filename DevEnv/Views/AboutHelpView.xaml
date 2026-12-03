@@ -108,7 +108,7 @@
                 </TextBlock>
                 <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Style="{DynamicResource PageHintStyle}">
                     <Run Text="开源地址：" />
-                    <Hyperlink NavigateUri="https://github.com/pengcunfu/DevEnv" RequestNavigate="OnLinkClick">https://github.com/pengcunfu/DevEnv</Hyperlink>
+                    <Hyperlink NavigateUri="https://github.com/pengcunfu/devenv.cn" RequestNavigate="OnLinkClick">https://github.com/pengcunfu/devenv.cn</Hyperlink>
                 </TextBlock>
 
                 <TextBlock Text="飞书交流群" Margin="0,16,0,8" />

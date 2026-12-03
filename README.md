@@ -2,10 +2,10 @@
 
 FireNeb 出品的 Windows 开发环境管理工具。产品显示名为 **燧岚开发盒子**，程序集 / 进程名 / 发布资产前缀保持 **DevEnv**，官网/文档域名 **devenv.cn**。
 
-[![Release](https://github.com/pengcunfu/DevEnv/actions/workflows/release.yml/badge.svg)](https://github.com/pengcunfu/DevEnv/actions/workflows/release.yml)
-[![Version](https://img.shields.io/github/v/release/pengcunfu/DevEnv?label=release)](https://github.com/pengcunfu/DevEnv/releases/latest)
+[![Release](https://github.com/pengcunfu/devenv.cn/actions/workflows/release.yml/badge.svg)](https://github.com/pengcunfu/devenv.cn/actions/workflows/release.yml)
+[![Version](https://img.shields.io/github/v/release/pengcunfu/devenv.cn?label=release)](https://github.com/pengcunfu/devenv.cn/releases/latest)
 [![Docs](https://img.shields.io/badge/docs-devenv.cn-blue)](https://devenv.cn/)
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/pengcunfu/DevEnv/blob/master/LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/pengcunfu/devenv.cn/blob/master/LICENSE)
 
 Windows 上的开发环境管理工具：应用与服务集中管理、熔岩绿色版环境、熔岩网页翻译、网络监控、进程监控、服务监控、熔岩剪贴板、文件解锁与粉碎、C 盘清理、正则测试、文本对比、批量重命名、颜色工具、系统信息、系统工具快捷入口。
 
@@ -13,7 +13,7 @@ Windows 上的开发环境管理工具：应用与服务集中管理、熔岩绿
 
 ## 下载与更新
 
-从 [Releases](https://github.com/pengcunfu/DevEnv/releases/latest) 下载 `DevEnv-<ver>-win-x64.zip` 便携包，解压到任意可写目录后运行 `DevEnv.exe`；目标机需安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)。程序自带自研更新器，可在「设置 → 关于与帮助」检查更新并自动替换重启。Office 结构化预览、OCR 与语音引擎是可选组件，在第一次使用或「设置 → 服务与模型」中按需下载。
+从 [Releases](https://github.com/pengcunfu/devenv.cn/releases/latest) 下载 `DevEnv-<ver>-win-x64.zip` 便携包，解压到任意可写目录后运行 `DevEnv.exe`；目标机需安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)。程序自带自研更新器，可在「设置 → 关于与帮助」检查更新并自动替换重启。Office 结构化预览、OCR 与语音引擎是可选组件，在第一次使用或「设置 → 服务与模型」中按需下载。
 
 ## 文档
 
@@ -36,7 +36,7 @@ npm run deploy    # 构建并部署到 Cloudflare Pages（首次会浏览器登�
 ## 从源码运行
 
 ```bash
-git clone https://github.com/pengcunfu/DevEnv.git
+git clone https://github.com/pengcunfu/devenv.cn.git
 cd DevEnv
 
 make build                # 构建整个解决方案（DevEnv.sln，Release）
@@ -56,7 +56,7 @@ make test                 # 服务层单元测试（DevEnv.Tests，Release）
 
 ## 参与贡献
 
-欢迎提交 Issue 与 Pull Request。仓库地址：[pengcunfu/DevEnv](https://github.com/pengcunfu/DevEnv)
+欢迎提交 Issue 与 Pull Request。仓库地址：[pengcunfu/devenv.cn](https://github.com/pengcunfu/devenv.cn)
 
 ## 许可证
 

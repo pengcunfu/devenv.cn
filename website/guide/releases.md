@@ -1,12 +1,12 @@
 # 版本发布
 
-DevEnv 通过 [GitHub Releases](https://github.com/pengcunfu/DevEnv/releases) 以 **便携 zip + 自研自更新** 分发 Windows 64 位版本。
+DevEnv 通过 [GitHub Releases](https://github.com/pengcunfu/devenv.cn/releases) 以 **便携 zip + 自研自更新** 分发 Windows 64 位版本。
 
 ## 用户：如何安装与更新
 
 ### 首次安装
 
-1. 打开 [Releases](https://github.com/pengcunfu/DevEnv/releases)
+1. 打开 [Releases](https://github.com/pengcunfu/devenv.cn/releases)
 2. 下载 `DevEnv-<ver>-win-x64.zip`
 3. 解压到任意可写目录（例如 `D:\Tools\DevEnv`），运行 `DevEnv.exe`
 4. 目标机需要安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)；程序本身不携带运行时
@@ -74,7 +74,7 @@ git push origin master
 git push origin v1.3.1
 ```
 
-推送以 `v` 开头的标签（`v*.*.*`）会触发 [release.yml](https://github.com/pengcunfu/DevEnv/blob/master/.github/workflows/release.yml)：
+推送以 `v` 开头的标签（`v*.*.*`）会触发 [release.yml](https://github.com/pengcunfu/devenv.cn/blob/master/.github/workflows/release.yml)：
 
 1. 校验 `VERSION` / `csproj` / `CHANGELOG` 与标签一致
 2. 跑单元测试
@@ -104,7 +104,7 @@ Actions → **Release** → **Run workflow**，输入标签如 `v1.3.1`（须与
 | `latest.json` | 自更新清单（版本 / 下载地址 / SHA256 / 大小） |
 | `components.json` | 可选组件清单（3 个组件的地址与哈希） |
 
-当前 **不提供** win-x86、MSI、商店包；如有需求请提 [Issue](https://github.com/pengcunfu/DevEnv/issues)。
+当前 **不提供** win-x86、MSI、商店包；如有需求请提 [Issue](https://github.com/pengcunfu/devenv.cn/issues)。
 
 ## CI
 

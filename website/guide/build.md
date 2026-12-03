@@ -11,7 +11,7 @@
 ## 克隆与运行（开发）
 
 ```bash
-git clone https://github.com/pengcunfu/DevEnv.git
+git clone https://github.com/pengcunfu/devenv.cn.git
 cd DevEnv
 
 make build   # 构建整个解决方案，等价于 dotnet build DevEnv.sln -c Release

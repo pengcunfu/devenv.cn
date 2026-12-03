@@ -2,7 +2,7 @@
 
 ## 下载与安装
 
-1. 打开 [GitHub Releases](https://github.com/pengcunfu/DevEnv/releases/latest)
+1. 打开 [GitHub Releases](https://github.com/pengcunfu/devenv.cn/releases/latest)
 2. 下载 **DevEnv-<ver>-win-x64.zip**（Windows 64 位便携包）
 3. 目标机安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)（程序不携带运行时）
 4. 解压到任意可写目录（例如 `D:\Tools\DevEnv`），运行 `DevEnv.exe`
@@ -50,7 +50,7 @@
 未签名安装器可能被 Windows SmartScreen 提示，选择「仍要运行」即可；可添加信任或使用 [从源码构建](./build.md) 自行编译。
 
 **需要 32 位版本？**  
-当前 Release 仅提供 win-x64；如有需求可在 [Issues](https://github.com/pengcunfu/DevEnv/issues) 中反馈。
+当前 Release 仅提供 win-x64；如有需求可在 [Issues](https://github.com/pengcunfu/devenv.cn/issues) 中反馈。
 
 ## 下一步
 

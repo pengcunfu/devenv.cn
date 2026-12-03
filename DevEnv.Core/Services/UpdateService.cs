@@ -14,7 +14,7 @@ namespace DevEnv.Core.Services;
 public sealed class UpdateService
 {
     public const string DefaultManifestUrl =
-        "https://github.com/pengcunfu/DevEnv/releases/latest/download/latest.json";
+        "https://github.com/pengcunfu/devenv.cn/releases/latest/download/latest.json";
     public const string ManifestEnvVar = "DEVENV_UPDATE_MANIFEST";
 
     private static readonly HttpClient Http = CreateHttpClient();

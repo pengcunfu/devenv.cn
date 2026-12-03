@@ -74,7 +74,7 @@ public sealed partial class AboutViewModel : ObservableObject, IDisposable
     {
         try
         {
-            Process.Start(new ProcessStartInfo("https://github.com/pengcunfu/DevEnv/releases/latest")
+            Process.Start(new ProcessStartInfo("https://github.com/pengcunfu/devenv.cn/releases/latest")
             {
                 UseShellExecute = true,
             });

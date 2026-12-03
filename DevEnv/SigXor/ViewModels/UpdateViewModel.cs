@@ -21,7 +21,7 @@ public enum UpdateFlowState
 /// </summary>
 public partial class UpdateViewModel : ObservableObject
 {
-    private const string ReleasesUrl = "https://github.com/pengcunfu/DevEnv/releases";
+    private const string ReleasesUrl = "https://github.com/pengcunfu/devenv.cn/releases";
 
     private readonly UpdateService _updateService;
 

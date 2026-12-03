@@ -17,7 +17,7 @@
 
 ## 打开方式
 
-1. 安装并启动 [DevEnv](https://github.com/pengcunfu/DevEnv/releases/latest)。
+1. 安装并启动 [DevEnv](https://github.com/pengcunfu/devenv.cn/releases/latest)。
 2. 打开主窗口，在菜单栏下方的工具栏点「熔岩环境」。
 3. 工具栏「工具」下拉菜单提供「目录」（应用目录 / 下载缓存 / 数据目录）、「工具」（环境变量）与「帮助」（官方文档），下方页签切换服务、软件下载、活动下载、下载历史、镜像与扫描。
 

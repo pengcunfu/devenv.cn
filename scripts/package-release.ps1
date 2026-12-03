@@ -18,7 +18,7 @@ param(
 
     [string]$OutputDir = '',
 
-    [string]$Repository = 'pengcunfu/DevEnv'
+    [string]$Repository = 'pengcunfu/devenv.cn'
 )
 
 $ErrorActionPreference = 'Stop'

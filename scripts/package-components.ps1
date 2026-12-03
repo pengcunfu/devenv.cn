@@ -12,7 +12,7 @@ param(
     [string]$Version,
 
     [string]$OutputDir = '',
-    [string]$Repository = 'pengcunfu/DevEnv',
+    [string]$Repository = 'pengcunfu/devenv.cn',
     [string]$MirrorBase = $env:COMPONENT_MIRROR_BASE
 )
 
