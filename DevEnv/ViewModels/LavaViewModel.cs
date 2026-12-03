@@ -31,15 +31,41 @@ public sealed partial class LavaViewModel : ObservableObject, IDisposable
 
         _serviceTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _serviceTimer.Tick += (_, _) => LoadServices();
-        _serviceTimer.Start();
 
         _downloadTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
         _downloadTimer.Tick += (_, _) => LoadDownloads();
-        _downloadTimer.Start();
 
-        LoadServices();
+        // 熔岩环境已并入主窗口内容区：轮询由主窗口按工作区与可见性控制，
+        // 构造时不启动计时器，避免窗口收起后仍在后台扫进程与读下载历史。
         LoadDataInfo();
         LoadCatalog();
+    }
+
+    /// <summary>主窗口切到熔岩环境且可见时开始轮询，并立即刷新一次列表。</summary>
+    public void StartPolling()
+    {
+        if (_serviceTimer.IsEnabled)
+            return;
+
+        LoadServices();
+        LoadDownloads();
+        OnTabChanged(SelectedTabIndex);
+        _serviceTimer.Start();
+        _downloadTimer.Start();
+    }
+
+    /// <summary>切回开发环境或主窗口收起后停止轮询。</summary>
+    public void StopPolling()
+    {
+        _serviceTimer.Stop();
+        _downloadTimer.Stop();
+    }
+
+    /// <summary>F5 / 右键刷新：立即重读服务与下载列表（不改变轮询状态）。</summary>
+    public void Refresh()
+    {
+        LoadServices();
+        LoadDownloads();
     }
 
     #region 通用
@@ -482,9 +508,5 @@ public sealed partial class LavaViewModel : ObservableObject, IDisposable
 
     #endregion
 
-    public void Dispose()
-    {
-        _serviceTimer.Stop();
-        _downloadTimer.Stop();
-    }
+    public void Dispose() => StopPolling();
 }

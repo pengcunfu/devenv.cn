@@ -12,8 +12,8 @@ using DevEnv.Host.ViewModels;
 namespace DevEnv.Host.Windows;
 
 /// <summary>
-/// 启动器（主窗口）：顶部菜单栏承载全部工具与设置，菜单栏下方是开发环境工具栏，
-/// 内容区直接显示开发环境服务列表（表格 / 卡片）。
+/// 启动器（主窗口）：顶部菜单栏承载全部工具、熔岩环境菜单与设置，
+/// 菜单栏下方的工作区工具栏在开发环境与熔岩环境之间切换。
 /// 本地应用 / 文件夹 / 网站 / 开始菜单的快捷方式界面已移除。
 /// 非模态、单实例（由 <see cref="ShortcutWindowHost"/> 管理），托盘 / 热键唤起。
 /// </summary>
@@ -88,8 +88,9 @@ public partial class ShortcutsWindow : Window
             Hide();
             Opacity = 1;
             ShowActivated = showActivated;
-            // 预热只是一次性布局，不保留开发环境的后台轮询
+            // 预热只是一次性布局，不保留开发环境 / 熔岩环境的后台轮询
             ViewModel.DevEnv.StopPolling();
+            ViewModel.Lava.StopPolling();
         }
     }
 
@@ -175,8 +176,14 @@ public partial class ShortcutsWindow : Window
         if (!string.IsNullOrWhiteSpace(pageId))
             ViewModel.SelectedPage = NormalizePageId(pageId);
 
-        // 内容区已无工具卡片，tools / builtin / utility 路由统一改为展开对应的顶部菜单
+        // 内容区已无工具卡片，tools / builtin / utility 路由统一改为展开对应的顶部菜单；
+        // lava / devenv 路由切换内容区的工作区，其余路由（含无 pageId）保留上次工作区。
         var route = pageId?.Trim().TrimStart('/');
+        if (string.Equals(route, "lava", StringComparison.OrdinalIgnoreCase))
+            ViewModel.IsLavaWorkspace = true;
+        else if (string.Equals(route, "devenv", StringComparison.OrdinalIgnoreCase))
+            ViewModel.IsLavaWorkspace = false;
+
         _openSystemToolsMenuPending = string.Equals(route, "tools", StringComparison.OrdinalIgnoreCase);
         _openBuiltinToolsMenuPending = string.Equals(route, "builtin", StringComparison.OrdinalIgnoreCase);
         _openUtilityToolsMenuPending = string.Equals(route, "utility", StringComparison.OrdinalIgnoreCase);
@@ -190,8 +197,8 @@ public partial class ShortcutsWindow : Window
             Show();
         }
 
-        // 窗口真正显示后才开始轮询开发环境服务状态（Prewarm 结束时会把轮询停掉）
-        ViewModel.DevEnv.StartPolling();
+        // 窗口真正显示后才开始轮询当前工作区（Prewarm 结束时会把轮询停掉）
+        UpdateWorkspacePolling();
 
         _winKeyHook.Install();
 
@@ -246,7 +253,7 @@ public partial class ShortcutsWindow : Window
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
-    /// <summary>启动器内容区为空，只保留内置工具页壳；tools / builtin / utility 路由由 <see cref="ShowPage"/> 展开对应菜单。</summary>
+    /// <summary>启动器内容区为开发环境 / 熔岩环境工作区；tools / builtin / utility 路由由 <see cref="ShowPage"/> 展开对应菜单。</summary>
     private static int NormalizePageId(string? pageId) => 4;
 
     /// <summary>从外部收起（Win 键按下、Esc、自检探针等）。</summary>
@@ -259,6 +266,7 @@ public partial class ShortcutsWindow : Window
 
         Hide();
         ViewModel.DevEnv.StopPolling();
+        ViewModel.Lava.StopPolling();
         _winKeyHook.Uninstall();
     }
 
@@ -268,6 +276,7 @@ public partial class ShortcutsWindow : Window
         SystemToolsMenuItem.IsSubmenuOpen = false;
         BuiltinToolsMenuItem.IsSubmenuOpen = false;
         UtilityToolsMenuItem.IsSubmenuOpen = false;
+        LavaMenu.IsSubmenuOpen = false;
         if (Root.ContextMenu is { IsOpen: true } menu)
             menu.IsOpen = false;
     }
@@ -295,6 +304,7 @@ public partial class ShortcutsWindow : Window
                 e.Handled = true;
                 ViewModel.Reload(forceStartMenuRefresh: true);
                 ViewModel.DevEnv.Reload();
+                ViewModel.Lava.Refresh();
                 break;
 
             case Key.Enter:
@@ -322,6 +332,45 @@ public partial class ShortcutsWindow : Window
         ViewModel.Launch(entry);
     }
 
+    /// <summary>工具栏「开发环境」：内容区切回开发环境。</summary>
+    private void OnDevEnvWorkspaceClick(object sender, RoutedEventArgs e) => SwitchWorkspace(lava: false);
+
+    /// <summary>工具栏「熔岩环境」：内容区切换到熔岩环境。</summary>
+    private void OnLavaWorkspaceClick(object sender, RoutedEventArgs e) => SwitchWorkspace(lava: true);
+
+    private void SwitchWorkspace(bool lava)
+    {
+        if (ViewModel.IsLavaWorkspace == lava)
+            return;
+
+        ViewModel.Message = string.Empty;
+        ViewModel.Notice = string.Empty;
+        ViewModel.IsLavaWorkspace = lava;
+        UpdateWorkspacePolling();
+    }
+
+    /// <summary>只让当前工作区轮询；窗口不可见时两个工作区都停止，避免驻留托盘时后台扫进程。</summary>
+    private void UpdateWorkspacePolling()
+    {
+        if (!IsVisible)
+        {
+            ViewModel.DevEnv.StopPolling();
+            ViewModel.Lava.StopPolling();
+            return;
+        }
+
+        if (ViewModel.IsLavaWorkspace)
+        {
+            ViewModel.DevEnv.StopPolling();
+            ViewModel.Lava.StartPolling();
+        }
+        else
+        {
+            ViewModel.Lava.StopPolling();
+            ViewModel.DevEnv.StartPolling();
+        }
+    }
+
     /// <summary>菜单栏「设置」：打开合并后的设置对话框。</summary>
     private void OnSettingsMenuClick(object sender, RoutedEventArgs e) => SettingsDialogHost.Open();
 
@@ -336,6 +385,7 @@ public partial class ShortcutsWindow : Window
     {
         ViewModel.Reload(forceStartMenuRefresh: true);
         ViewModel.DevEnv.Reload();
+        ViewModel.Lava.Refresh();
     }
 
     private void OnCloseMenu(object sender, RoutedEventArgs e) => HideLauncher();

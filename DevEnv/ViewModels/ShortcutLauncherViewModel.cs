@@ -162,9 +162,9 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
     private static readonly string[] ToolCategoryOrder =
         ["系统管理", "硬件与设备", "网络与安全", "性能与监控"];
 
-    /// <summary>内置工具的分类排序。</summary>
+    /// <summary>内置工具的分类排序（开发环境与熔岩环境已并入主窗口内容区，不再进菜单）。</summary>
     private static readonly string[] BuiltinCategoryOrder =
-        ["环境", "监控", "窗口入口"];
+        ["监控", "窗口入口"];
 
     /// <summary>顶部「实用工具」菜单的分类排序。</summary>
     private static readonly string[] UtilityCategoryOrder =
@@ -178,7 +178,6 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
     private static readonly (string Key, string Name, string Category, string Description, string Glyph, string Color)[]
         BuiltinToolDefinitions =
     [
-        ("lava", "熔岩环境", "环境", "绿色版进程与软件管理", "\uE945", "#C2410C"),
         ("network", "网络监控", "监控", "按进程查看连接与速率", "\uE968", "#2563EB"),
         ("processes", "进程监控", "监控", "CPU / 内存与结束进程", "\uE9D9", "#7C3AED"),
         ("services", "服务监控", "监控", "Windows 服务启停与启动类型", "\uE9F5", "#0891B2"),
@@ -290,6 +289,16 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
 
     /// <summary>主窗口内容区承载的开发环境：服务列表与工具栏命令共用这一份视图模型。</summary>
     public DevEnvViewModel DevEnv { get; } = new();
+
+    /// <summary>主窗口内容区承载的熔岩环境：页面与顶部「熔岩环境」菜单共用这一份视图模型。</summary>
+    public LavaViewModel Lava { get; } = new();
+
+    /// <summary>内容区当前显示熔岩环境；false 表示开发环境。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDevEnvWorkspace))]
+    private bool _isLavaWorkspace;
+
+    public bool IsDevEnvWorkspace => !IsLavaWorkspace;
 
     public bool IsShortcutDataLoading => _shortcutDataLoading;
 

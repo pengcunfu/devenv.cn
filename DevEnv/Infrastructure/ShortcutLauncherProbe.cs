@@ -240,21 +240,21 @@ public static class ShortcutLauncherProbe
             window.CloseMenusForProbe();
             Pump();
 
-            // 内置工具同样收进顶部菜单：环境 / 监控 / 窗口入口三组
+            // 内置工具同样收进顶部菜单：监控 / 窗口入口两组（开发环境与熔岩环境已进内容区）
             Check("内置工具全部进入顶部菜单",
-                vm.BuiltinToolMenus.Count == 3
+                vm.BuiltinToolMenus.Count == 2
                 && vm.BuiltinToolMenus.Select(section => section.Title).SequenceEqual(
-                    new[] { "环境", "监控", "窗口入口" })
+                    new[] { "监控", "窗口入口" })
                 && vm.BuiltinToolMenus.All(section =>
                     section.Entries.Count > 0
                     && section.Entries.All(entry => entry.Kind == ShortcutKind.InternalTool)),
                 $"menus={string.Join(", ", vm.BuiltinToolMenus.Select(s => s.Title))}");
             var builtinMenuEntries = vm.BuiltinToolMenus.SelectMany(section => section.Entries).ToList();
-            Check("内置工具菜单覆盖宿主窗口入口且不含独立开发环境",
+            Check("内置工具菜单覆盖宿主窗口入口且不含已并入内容区的工作区",
                 builtinMenuEntries.Count > 0
                 && builtinMenuEntries.Select(entry => entry.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count()
                     == builtinMenuEntries.Count
-                && builtinMenuEntries.All(entry => entry.Key != "devenv")
+                && builtinMenuEntries.All(entry => entry.Key is not ("devenv" or "lava"))
                 && builtinMenuEntries.Any(entry => entry.Key == "network")
                 && builtinMenuEntries.Any(entry => entry.Key == "translator")
                 && builtinMenuEntries.Any(entry => entry.Key == "clipboard"),
@@ -300,10 +300,21 @@ public static class ShortcutLauncherProbe
 
             // 内容区改为开发环境服务列表，不再显示内置工具卡片
             Check("内容区显示开发环境而不是工具卡片",
-                window.DevEnvHost.Visibility == Visibility.Visible
+                window.DevEnvWorkspaceHost.Visibility == Visibility.Visible
                 && window.DevEnvHost.DataContext is DevEnvViewModel
                 && vm.VisibleEntries.Count == 0,
-                $"devEnvVisible={window.DevEnvHost.Visibility}, visible={vm.VisibleEntries.Count}");
+                $"devEnvVisible={window.DevEnvWorkspaceHost.Visibility}, visible={vm.VisibleEntries.Count}");
+            Check("内容区也承载熔岩环境",
+                window.LavaHost.DataContext is LavaViewModel,
+                window.LavaHost.DataContext?.GetType().Name ?? "null");
+            Check("默认显示开发环境工作区",
+                vm.IsDevEnvWorkspace
+                && window.DevEnvWorkspaceHost.Visibility == Visibility.Visible
+                && window.LavaWorkspaceHost.Visibility == Visibility.Collapsed,
+                $"devEnv={vm.IsDevEnvWorkspace}, devVisible={window.DevEnvWorkspaceHost.Visibility}, " +
+                $"lavaVisible={window.LavaWorkspaceHost.Visibility}");
+            Check("工作区切换按钮已就绪",
+                window.DevEnvWorkspaceButton.IsEnabled && window.LavaWorkspaceButton.IsEnabled);
             Check("内置工具页只读（无添加 / 框选 / 分组）",
                 !vm.IsEditableView && !vm.CanAddOnCurrentPage && !vm.CanCreateGroup);
 
@@ -339,6 +350,27 @@ public static class ShortcutLauncherProbe
                 report.AppendLine("OK    DEVENV_START_PAGE=utility 展开实用工具菜单");
             else
                 report.AppendLine("SKIP  utility 路由菜单展开（探针窗口未获得前台）");
+
+            window.CloseMenusForProbe();
+            window.ShowPage("lava");
+            WaitUntil(() => vm.IsLavaWorkspace, 2_000);
+            Pump();
+            Check("DEVENV_START_PAGE=lava 切到熔岩环境工作区",
+                vm.IsLavaWorkspace
+                && window.LavaWorkspaceHost.Visibility == Visibility.Visible
+                && window.DevEnvWorkspaceHost.Visibility == Visibility.Collapsed,
+                $"lava={vm.IsLavaWorkspace}, lavaVisible={window.LavaWorkspaceHost.Visibility}, " +
+                $"devVisible={window.DevEnvWorkspaceHost.Visibility}");
+
+            window.ShowPage("devenv");
+            WaitUntil(() => vm.IsDevEnvWorkspace, 2_000);
+            Pump();
+            Check("DEVENV_START_PAGE=devenv 切回开发环境工作区",
+                vm.IsDevEnvWorkspace
+                && window.DevEnvWorkspaceHost.Visibility == Visibility.Visible
+                && window.LavaWorkspaceHost.Visibility == Visibility.Collapsed,
+                $"dev={vm.IsDevEnvWorkspace}, devVisible={window.DevEnvWorkspaceHost.Visibility}, " +
+                $"lavaVisible={window.LavaWorkspaceHost.Visibility}");
 
             window.CloseMenusForProbe();
             window.ShowPage("builtin");

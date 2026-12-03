@@ -7,8 +7,7 @@ public static class ViewFactory
 {
     public static UserControl Create(string id) => id switch
     {
-        // 开发环境已并入主窗口内容区（见 ShortcutsWindow），不再作为独立功能页创建
-        "lava" => new LavaView(),
+        // 开发环境与熔岩环境已并入主窗口内容区（见 ShortcutsWindow），不再作为独立功能页创建
         "network" => new NetworkView(),
         "processes" => new ProcessesView(),
         "services" => new ServicesView(),

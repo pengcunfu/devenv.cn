@@ -6,10 +6,6 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d">
-    <UserControl.DataContext>
-        <vm:LavaViewModel />
-    </UserControl.DataContext>
-
     <UserControl.Resources>
         <!-- 本页选项卡按工具条排布，比全局样式更紧凑 -->
         <Style TargetType="TabItem" BasedOn="{StaticResource PageTabItemStyle}">
@@ -19,25 +15,9 @@
         </Style>
     </UserControl.Resources>
 
-    <DockPanel>
-        <Menu DockPanel.Dock="Top"
-              Background="{DynamicResource ChromeBrush}"
-              BorderBrush="{DynamicResource CardBorderBrush}"
-              BorderThickness="0,0,0,1">
-            <MenuItem Header="目录(_D)" Style="{StaticResource TopLevelMenuItemStyle}">
-                <MenuItem Header="应用目录(_A)" Command="{Binding OpenAppsDirectoryCommand}" />
-                <MenuItem Header="下载缓存(_C)" Command="{Binding OpenCacheDirectoryCommand}" />
-                <MenuItem Header="数据目录(_D)" Command="{Binding OpenDataRootCommand}" />
-            </MenuItem>
-            <MenuItem Header="工具(_T)" Style="{StaticResource TopLevelMenuItemStyle}">
-                <MenuItem Header="环境变量(_E)" Command="{Binding OpenEnvironmentVariablesCommand}" />
-            </MenuItem>
-            <MenuItem Header="帮助(_H)" Style="{StaticResource TopLevelMenuItemStyle}">
-                <MenuItem Header="官方文档(_O)" Command="{Binding OpenDocsCommand}" />
-            </MenuItem>
-        </Menu>
-
-        <DockPanel Margin="12">
+    <!-- 熔岩环境嵌在主窗口内容区，DataContext 由宿主注入（ShortcutLauncherViewModel.Lava）；
+         目录 / 工具 / 帮助入口合并到主窗口顶部菜单栏的「熔岩环境」菜单。 -->
+    <DockPanel Margin="12">
             <!-- 无消息时不占位，避免顶部多出一条空隙 -->
             <TextBlock DockPanel.Dock="Top"
                        Margin="0,0,0,6"
@@ -397,6 +377,5 @@
                 </ScrollViewer>
             </TabItem>
         </TabControl>
-        </DockPanel>
     </DockPanel>
 </UserControl>

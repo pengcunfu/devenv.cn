@@ -277,8 +277,8 @@ public partial class App : System.Windows.Application
                 ShortcutWindowHost.Open();
         }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
-        // 调试用：DEVENV_START_PAGE=lava / network / ports 直接打开对应工具窗，
-        // 启动器页签（apps / tools 等）走 ShortcutWindowHost。
+        // 调试用：DEVENV_START_PAGE=lava / devenv 打开主窗口对应工作区，
+        // network / ports 等打开对应工具窗，启动器菜单路由（tools 等）走 ShortcutWindowHost。
         if (!string.IsNullOrWhiteSpace(startPage))
         {
             var pageId = startPage.Trim();
@@ -447,10 +447,11 @@ public partial class App : System.Windows.Application
 
         var id = pageId.Trim().TrimStart('/');
 
-        // 开发环境已并入主窗口内容区：devenv 路由直接显示主窗口
-        if (string.Equals(id, "devenv", StringComparison.OrdinalIgnoreCase))
+        // 开发环境与熔岩环境已并入主窗口内容区：路由直接显示主窗口并切到对应工作区
+        if (string.Equals(id, "devenv", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(id, "lava", StringComparison.OrdinalIgnoreCase))
         {
-            ShortcutWindowHost.Open();
+            ShortcutWindowHost.Open(id);
             return;
         }
 
@@ -774,8 +775,9 @@ public partial class App : System.Windows.Application
         HostCallbacks.OnShowTranslator += request => Dispatcher.BeginInvoke(new Action(() => ShowTranslatorWindow(request)));
         HostCallbacks.OnShowClipboard += visible => Dispatcher.BeginInvoke(new Action(() => ShowClipboardWindow(visible)));
         HostCallbacks.OnShowMainWindow += () => Dispatcher.BeginInvoke(new Action(ShowMainWindow));
-        // 兼容旧回调：开发环境已并入主窗口，熔岩 / 监控仍打开对应独立工具
-        HostCallbacks.OnShowDevelopmentWindow += () => Dispatcher.BeginInvoke(new Action(ShowMainWindow));
+        // 兼容旧回调：开发环境与熔岩环境已并入主窗口，监控仍打开对应独立工具
+        HostCallbacks.OnShowDevelopmentWindow += () =>
+            Dispatcher.BeginInvoke(new Action(() => ShortcutWindowHost.Open("devenv")));
         HostCallbacks.OnShowMonitorWindow += () => Dispatcher.BeginInvoke(new Action(() => ToolWindowHost.Open("network")));
 
         // SigXor 模块接线：核心层与工具目录通过 HostCallbacks 触发模块能力

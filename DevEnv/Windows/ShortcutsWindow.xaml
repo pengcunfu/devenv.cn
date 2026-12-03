@@ -13,9 +13,9 @@
         UseLayoutRounding="True"
         TextOptions.TextFormattingMode="Display"
         PreviewKeyDown="OnPreviewKeyDown">
-    <!-- 启动器（主窗口）：顶部菜单栏放系统工具、内置工具、实用工具、设置与帮助；
-         菜单栏下方是开发环境工具栏（添加服务 / 刷新 / 日志目录 / 表格 / 卡片）；
-         内容区直接显示开发环境服务列表，底部任务条承载操作结果与工具总数。
+    <!-- 启动器（主窗口）：顶部菜单栏放系统工具、内置工具、实用工具、熔岩环境、设置与帮助；
+         菜单栏下方是工作区工具栏（开发环境 / 熔岩环境切换 + 开发环境专属操作）；
+         内容区在开发环境服务列表与熔岩环境页之间切换，底部任务条承载操作结果与工具总数。
          本地应用 / 文件夹 / 网站 / 开始菜单的快捷方式界面已移除。
          使用 Windows 默认窗口边框与标题栏，默认 960 × 680 DIP、在工作区内居中。 -->
     <Window.DataContext>
@@ -109,6 +109,22 @@
                       Style="{StaticResource TopLevelMenuItemStyle}"
                       ItemsSource="{Binding UtilityToolMenus}"
                       ItemContainerStyle="{StaticResource SystemToolGroupMenuItem}" />
+            <!-- 熔岩环境页的目录 / 工具 / 帮助入口：页面嵌在内容区后不再自带菜单栏 -->
+            <MenuItem x:Name="LavaMenu"
+                      Header="熔岩环境(_L)"
+                      Style="{StaticResource TopLevelMenuItemStyle}">
+                <MenuItem Header="目录(_D)">
+                    <MenuItem Header="应用目录(_A)" Command="{Binding Lava.OpenAppsDirectoryCommand}" />
+                    <MenuItem Header="下载缓存(_C)" Command="{Binding Lava.OpenCacheDirectoryCommand}" />
+                    <MenuItem Header="数据目录(_D)" Command="{Binding Lava.OpenDataRootCommand}" />
+                </MenuItem>
+                <MenuItem Header="工具(_T)">
+                    <MenuItem Header="环境变量(_E)" Command="{Binding Lava.OpenEnvironmentVariablesCommand}" />
+                </MenuItem>
+                <MenuItem Header="帮助(_H)">
+                    <MenuItem Header="官方文档(_O)" Command="{Binding Lava.OpenDocsCommand}" />
+                </MenuItem>
+            </MenuItem>
             <MenuItem x:Name="SettingsMenuItem"
                       Header="设置(_O)"
                       Style="{StaticResource TopLevelMenuItemStyle}"
@@ -126,6 +142,47 @@
                 BorderThickness="0,0,0,1"
                 Padding="8,4">
             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- 工作区切换：内容区在开发环境与熔岩环境之间切换 -->
+                <Button x:Name="DevEnvWorkspaceButton"
+                        Style="{StaticResource LauncherToolbarButton}"
+                        Click="OnDevEnvWorkspaceClick"
+                        ToolTip="在主窗口管理自建后台服务">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="✓" Margin="0,0,4,0" FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource LauncherAccentBrush}"
+                                   Visibility="{Binding IsDevEnvWorkspace, Converter={StaticResource TrueToVisibility}}" />
+                        <TextBlock Text="&#xE756;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="开发环境" Margin="6,0,0,0" FontSize="12"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="LavaWorkspaceButton"
+                        Style="{StaticResource LauncherToolbarButton}"
+                        Click="OnLavaWorkspaceClick"
+                        ToolTip="在主窗口管理绿色版进程与软件下载">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="✓" Margin="0,0,4,0" FontSize="12"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource LauncherAccentBrush}"
+                                   Visibility="{Binding IsLavaWorkspace, Converter={StaticResource TrueToVisibility}}" />
+                        <TextBlock Text="&#xE945;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                   VerticalAlignment="Center" />
+                        <TextBlock Text="熔岩环境" Margin="6,0,0,0" FontSize="12"
+                                   VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+
+                <Border Width="1" Height="18" Margin="8,0"
+                        Background="{DynamicResource LauncherBorderBrush}"
+                        VerticalAlignment="Center" />
+
+                <!-- 开发环境专属操作，切到熔岩环境时隐藏 -->
+                <StackPanel x:Name="DevEnvActions"
+                            Orientation="Horizontal"
+                            VerticalAlignment="Center"
+                            Visibility="{Binding IsDevEnvWorkspace, Converter={StaticResource TrueToVisibility}}">
                 <Button x:Name="AddServiceButton"
                         Style="{StaticResource LauncherToolbarButton}"
                         Command="{Binding DevEnv.AddServiceCommand}"
@@ -194,10 +251,11 @@
                                    VerticalAlignment="Center" />
                     </StackPanel>
                 </Button>
+                </StackPanel>
             </StackPanel>
         </Border>
 
-        <!-- 主内容区：开发环境服务列表（表格 / 卡片），由工具栏命令切换视图 -->
+        <!-- 主内容区：开发环境服务列表与熔岩环境共用，由工具栏的「开发环境 / 熔岩环境」切换 -->
         <Grid x:Name="Root" Grid.Row="2" Margin="12,0,12,0">
             <Grid.ContextMenu>
                 <ContextMenu>
@@ -206,9 +264,20 @@
                 </ContextMenu>
             </Grid.ContextMenu>
 
-            <views:DevEnvView x:Name="DevEnvHost"
-                              DataContext="{Binding DevEnv}"
-                              Margin="0,8,0,8" />
+            <!-- 两个工作区叠在同一格：只显示当前选中的一个，切换时不重建视图。
+                 可见性绑在外层容器上，内层视图的 DataContext 仍指向各自的视图模型。 -->
+            <Grid x:Name="DevEnvWorkspaceHost"
+                  Visibility="{Binding IsDevEnvWorkspace, Converter={StaticResource TrueToVisibility}}">
+                <views:DevEnvView x:Name="DevEnvHost"
+                                  DataContext="{Binding DevEnv}"
+                                  Margin="0,8,0,8" />
+            </Grid>
+            <Grid x:Name="LavaWorkspaceHost"
+                  Visibility="{Binding IsLavaWorkspace, Converter={StaticResource TrueToVisibility}}">
+                <views:LavaView x:Name="LavaHost"
+                                DataContext="{Binding Lava}"
+                                Margin="0,8,0,8" />
+            </Grid>
         </Grid>
 
         <!-- 底部任务条：左侧显示开发环境操作结果，右侧常驻显示顶部菜单工具总数 -->
@@ -227,7 +296,12 @@
                                FontSize="12"
                                Foreground="{DynamicResource LauncherTextSecondaryBrush}"
                                TextTrimming="CharacterEllipsis"
-                               Visibility="{Binding DevEnv.StatusMessage, Converter={StaticResource NonEmptyString}}" />
+                               Visibility="{Binding IsDevEnvWorkspace, Converter={StaticResource TrueToVisibility}}" />
+                    <TextBlock Text="{Binding Lava.Message}"
+                               FontSize="12"
+                               Foreground="{DynamicResource LauncherTextSecondaryBrush}"
+                               TextTrimming="CharacterEllipsis"
+                               Visibility="{Binding IsLavaWorkspace, Converter={StaticResource TrueToVisibility}}" />
                     <TextBlock Text="{Binding Notice}"
                                Margin="16,0,0,0"
                                FontSize="12"
