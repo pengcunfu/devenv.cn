@@ -28,11 +28,25 @@ public sealed partial class DevEnvViewModel : ObservableObject, IDisposable
 
         _timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _timer.Tick += (_, _) => Reload();
-        _timer.Start();
         Reload();
     }
 
     public ObservableCollection<DevServiceItem> Services { get; }
+
+    /// <summary>最近一次操作结果，显示在主窗口底部状态条。</summary>
+    [ObservableProperty]
+    private string _statusMessage = string.Empty;
+
+    /// <summary>主窗口显示时开始轮询运行状态并立即刷新一次。</summary>
+    public void StartPolling()
+    {
+        Reload();
+        if (!_timer.IsEnabled)
+            _timer.Start();
+    }
+
+    /// <summary>主窗口收起后停止轮询，避免驻留托盘时仍在后台扫进程。</summary>
+    public void StopPolling() => _timer.Stop();
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsTableView))]
@@ -87,7 +101,7 @@ public sealed partial class DevEnvViewModel : ObservableObject, IDisposable
         var config = CoreServices.DevEnvServices.GetConfig(item.Id);
         if (config is null)
         {
-            HostServices.SetStatus("配置不存在，可能已被移除", "devenv");
+            StatusMessage = "配置不存在，可能已被移除";
             Reload();
             return;
         }
@@ -115,13 +129,13 @@ public sealed partial class DevEnvViewModel : ObservableObject, IDisposable
             if (!stop.Ok)
             {
                 // 停不下来就先别移除，免得配置没了进程还留在后台。
-                HostServices.SetStatus(stop.DisplayMessage, "devenv");
+                StatusMessage = stop.DisplayMessage;
                 Reload();
                 return;
             }
         }
 
-        HostServices.SetStatus(CoreServices.DevEnvServices.Remove(item.Id).DisplayMessage, "devenv");
+        StatusMessage = CoreServices.DevEnvServices.Remove(item.Id).DisplayMessage;
         Reload();
     }
 
@@ -133,7 +147,7 @@ public sealed partial class DevEnvViewModel : ObservableObject, IDisposable
             return;
 
         var result = await Task.Run(() => CoreServices.DevEnvServices.Start(item.Id));
-        HostServices.SetStatus(result.DisplayMessage, "devenv");
+        StatusMessage = result.DisplayMessage;
         Reload();
     }
 
@@ -144,7 +158,7 @@ public sealed partial class DevEnvViewModel : ObservableObject, IDisposable
             return;
 
         var result = await Task.Run(() => CoreServices.DevEnvServices.Stop(item.Id));
-        HostServices.SetStatus(result.DisplayMessage, "devenv");
+        StatusMessage = result.DisplayMessage;
         Reload();
     }
 
@@ -156,7 +170,7 @@ public sealed partial class DevEnvViewModel : ObservableObject, IDisposable
 
         var result = CoreServices.DevEnvServices.OpenWorkingDirectory(item.Id);
         if (!result.Ok)
-            HostServices.SetStatus(result.DisplayMessage, "devenv");
+            StatusMessage = result.DisplayMessage;
     }
 
     [RelayCommand]
@@ -173,12 +187,12 @@ public sealed partial class DevEnvViewModel : ObservableObject, IDisposable
     {
         var result = CoreServices.DevEnvServices.OpenLogsDirectory();
         if (!result.Ok)
-            HostServices.SetStatus(result.DisplayMessage, "devenv");
+            StatusMessage = result.DisplayMessage;
     }
 
     private void Save(DevServiceConfig config)
     {
-        HostServices.SetStatus(CoreServices.DevEnvServices.Save(config).DisplayMessage, "devenv");
+        StatusMessage = CoreServices.DevEnvServices.Save(config).DisplayMessage;
         Reload();
     }
 

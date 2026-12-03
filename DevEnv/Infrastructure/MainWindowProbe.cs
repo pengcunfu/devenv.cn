@@ -10,8 +10,8 @@ using DevEnv.Host.Windows;
 namespace DevEnv.Host.Infrastructure;
 
 /// <summary>
-/// 功能工具窗自检：开发环境 / 熔岩环境 / 网络 / 进程 / 服务 / 端口 / 测速 / 启动项 / C 盘清理
-/// 各自作为独立 ToolWindow 打开，互不影响。
+/// 功能工具窗自检：熔岩环境 / 网络 / 进程 / 服务 / 端口 / 测速 / 启动项 / C 盘清理
+/// 各自作为独立 ToolWindow 打开，互不影响（开发环境已并入主窗口内容区）。
 /// 用法：<c>DevEnv.exe --windows-check %TEMP%\windows.txt</c>
 /// </summary>
 public static class MainWindowProbe
@@ -20,7 +20,6 @@ public static class MainWindowProbe
 
     private static readonly (string Id, string Title)[] ExpectedTools =
     [
-        ("devenv", "开发环境"),
         ("lava", "熔岩环境"),
         ("network", "网络监控"),
         ("processes", "进程监控"),

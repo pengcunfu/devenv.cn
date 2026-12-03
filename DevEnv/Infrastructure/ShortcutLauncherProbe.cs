@@ -99,12 +99,24 @@ public static class ShortcutLauncherProbe
             if (window.DataContext is not ShortcutLauncherViewModel vm)
                 throw new InvalidOperationException("DataContext 不是 ShortcutLauncherViewModel");
 
-            // 顶栏只有系统工具菜单，内置工具网格在其下方
+            // 顶栏是菜单栏，下面是开发环境工具栏，再下面是开发环境服务列表
             var menuTop = window.SystemToolsMenuItem.TranslatePoint(new Point(0, 0), window).Y;
-            var contentTop = window.PageContentHost.TranslatePoint(new Point(0, 0), window).Y;
+            var toolbarTop = window.DevEnvToolbar.TranslatePoint(new Point(0, 0), window).Y;
+            var contentTop = window.DevEnvHost.TranslatePoint(new Point(0, 0), window).Y;
             Check("系统工具菜单位于窗口顶部", menuTop < 40, $"menuTop={menuTop:F1}");
-            Check("内置工具网格位于菜单栏下方", contentTop > menuTop,
-                $"contentTop={contentTop:F1}, menuTop={menuTop:F1}");
+            Check("开发环境工具栏位于菜单栏下方", toolbarTop >= menuTop,
+                $"toolbarTop={toolbarTop:F1}, menuTop={menuTop:F1}");
+            Check("开发环境服务列表位于工具栏下方", contentTop >= toolbarTop,
+                $"contentTop={contentTop:F1}, toolbarTop={toolbarTop:F1}");
+            Check("主窗口内容区承载开发环境",
+                window.DevEnvHost.DataContext is DevEnvViewModel,
+                window.DevEnvHost.DataContext?.GetType().Name ?? "null");
+            Check("开发环境工具栏命令已绑定",
+                window.AddServiceButton.Command is not null
+                && window.ReloadServicesButton.Command is not null
+                && window.OpenLogsDirectoryButton.Command is not null
+                && window.TableViewButton.Command is not null
+                && window.CardViewButton.Command is not null);
             Check("启动器菜单栏不抢 Alt 键焦点", !window.MainMenu.IsMainMenu,
                 "IsMainMenu 必须为 False，否则单按 Alt 会把焦点移到菜单栏");
             Check("菜单栏含设置入口",
@@ -238,11 +250,11 @@ public static class ShortcutLauncherProbe
                     && section.Entries.All(entry => entry.Kind == ShortcutKind.InternalTool)),
                 $"menus={string.Join(", ", vm.BuiltinToolMenus.Select(s => s.Title))}");
             var builtinMenuEntries = vm.BuiltinToolMenus.SelectMany(section => section.Entries).ToList();
-            Check("内置工具菜单覆盖宿主窗口入口",
+            Check("内置工具菜单覆盖宿主窗口入口且不含独立开发环境",
                 builtinMenuEntries.Count > 0
                 && builtinMenuEntries.Select(entry => entry.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count()
                     == builtinMenuEntries.Count
-                && builtinMenuEntries.Any(entry => entry.Key == "devenv")
+                && builtinMenuEntries.All(entry => entry.Key != "devenv")
                 && builtinMenuEntries.Any(entry => entry.Key == "network")
                 && builtinMenuEntries.Any(entry => entry.Key == "translator")
                 && builtinMenuEntries.Any(entry => entry.Key == "clipboard"),
@@ -286,10 +298,12 @@ public static class ShortcutLauncherProbe
             window.CloseMenusForProbe();
             Pump();
 
-            // 内容区不再显示工具卡片：网格为空，只显示空状态
-            Check("内容区不再显示内置工具卡片",
-                window.SectionGrid.Items.Count == 0 && vm.VisibleEntries.Count == 0 && vm.IsEmpty,
-                $"sections={window.SectionGrid.Items.Count}, visible={vm.VisibleEntries.Count}");
+            // 内容区改为开发环境服务列表，不再显示内置工具卡片
+            Check("内容区显示开发环境而不是工具卡片",
+                window.DevEnvHost.Visibility == Visibility.Visible
+                && window.DevEnvHost.DataContext is DevEnvViewModel
+                && vm.VisibleEntries.Count == 0,
+                $"devEnvVisible={window.DevEnvHost.Visibility}, visible={vm.VisibleEntries.Count}");
             Check("内置工具页只读（无添加 / 框选 / 分组）",
                 !vm.IsEditableView && !vm.CanAddOnCurrentPage && !vm.CanCreateGroup);
 

@@ -178,7 +178,6 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
     private static readonly (string Key, string Name, string Category, string Description, string Glyph, string Color)[]
         BuiltinToolDefinitions =
     [
-        ("devenv", "开发环境", "环境", "自定义后台服务启停", "\uE756", "#0F766E"),
         ("lava", "熔岩环境", "环境", "绿色版进程与软件管理", "\uE945", "#C2410C"),
         ("network", "网络监控", "监控", "按进程查看连接与速率", "\uE968", "#2563EB"),
         ("processes", "进程监控", "监控", "CPU / 内存与结束进程", "\uE9D9", "#7C3AED"),
@@ -288,6 +287,9 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
     private readonly int? _fixedPage;
 
     public bool IsCategoryWindow => _fixedPage is not null;
+
+    /// <summary>主窗口内容区承载的开发环境：服务列表与工具栏命令共用这一份视图模型。</summary>
+    public DevEnvViewModel DevEnv { get; } = new();
 
     public bool IsShortcutDataLoading => _shortcutDataLoading;
 

@@ -43,6 +43,41 @@
         </Style.Triggers>
     </Style>
 
+    <!-- 菜单栏下方的开发环境工具栏按钮：扁平、圆角，悬停 / 按下用启动器磁贴同款抬升色 -->
+    <Style x:Key="LauncherToolbarButton" TargetType="Button">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource LauncherTextPrimaryBrush}" />
+        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="ToolbarButtonBorder"
+                            Background="{TemplateBinding Background}"
+                            CornerRadius="6"
+                            Padding="{TemplateBinding Padding}"
+                            TextElement.Foreground="{TemplateBinding Foreground}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="ToolbarButtonBorder" Property="Background"
+                                    Value="{DynamicResource LauncherTileHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="ToolbarButtonBorder" Property="Background"
+                                    Value="{DynamicResource LauncherTilePressedBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.45" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- 图标卡片：贴近开始菜单「已固定」，大图标 + 两行标题 -->
     <DataTemplate x:Key="LauncherEntryTemplate">
         <Button Style="{StaticResource LaunchpadTile}"

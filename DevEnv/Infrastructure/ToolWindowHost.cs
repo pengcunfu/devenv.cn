@@ -19,7 +19,6 @@ public static class ToolWindowHost
     /// <summary>工具 id → (标题, 视图工厂)。</summary>
     private static readonly Dictionary<string, (string Title, Func<UserControl> Factory)> Tools = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["devenv"] = ("开发环境", () => new DevEnvView()),
         ["lava"] = ("熔岩环境", () => new LavaView()),
         ["network"] = ("网络监控", () => new NetworkView()),
         ["processes"] = ("进程监控", () => new ProcessesView()),

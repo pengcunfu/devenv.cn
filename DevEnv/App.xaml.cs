@@ -446,6 +446,14 @@ public partial class App : System.Windows.Application
             return;
 
         var id = pageId.Trim().TrimStart('/');
+
+        // 开发环境已并入主窗口内容区：devenv 路由直接显示主窗口
+        if (string.Equals(id, "devenv", StringComparison.OrdinalIgnoreCase))
+        {
+            ShortcutWindowHost.Open();
+            return;
+        }
+
         if (ViewFactory.IsLauncherPage(id))
         {
             ShortcutWindowHost.Open(id);
@@ -766,8 +774,8 @@ public partial class App : System.Windows.Application
         HostCallbacks.OnShowTranslator += request => Dispatcher.BeginInvoke(new Action(() => ShowTranslatorWindow(request)));
         HostCallbacks.OnShowClipboard += visible => Dispatcher.BeginInvoke(new Action(() => ShowClipboardWindow(visible)));
         HostCallbacks.OnShowMainWindow += () => Dispatcher.BeginInvoke(new Action(ShowMainWindow));
-        // 兼容旧回调：原先复合主窗入口改为打开对应独立工具
-        HostCallbacks.OnShowDevelopmentWindow += () => Dispatcher.BeginInvoke(new Action(() => ToolWindowHost.Open("devenv")));
+        // 兼容旧回调：开发环境已并入主窗口，熔岩 / 监控仍打开对应独立工具
+        HostCallbacks.OnShowDevelopmentWindow += () => Dispatcher.BeginInvoke(new Action(ShowMainWindow));
         HostCallbacks.OnShowMonitorWindow += () => Dispatcher.BeginInvoke(new Action(() => ToolWindowHost.Open("network")));
 
         // SigXor 模块接线：核心层与工具目录通过 HostCallbacks 触发模块能力

@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
-using System.Windows.Media;
 using System.Windows.Threading;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.ViewModels;
@@ -13,7 +12,8 @@ using DevEnv.Host.ViewModels;
 namespace DevEnv.Host.Windows;
 
 /// <summary>
-/// 启动器（主窗口）：顶部菜单栏承载系统工具与设置，下方是内置工具网格。
+/// 启动器（主窗口）：顶部菜单栏承载全部工具与设置，菜单栏下方是开发环境工具栏，
+/// 内容区直接显示开发环境服务列表（表格 / 卡片）。
 /// 本地应用 / 文件夹 / 网站 / 开始菜单的快捷方式界面已移除。
 /// 非模态、单实例（由 <see cref="ShortcutWindowHost"/> 管理），托盘 / 热键唤起。
 /// </summary>
@@ -68,11 +68,6 @@ public partial class ShortcutsWindow : Window
         BuiltinToolsMenuItem.SubmenuClosed += (_, _) => _menuOpen = false;
         UtilityToolsMenuItem.SubmenuOpened += (_, _) => _menuOpen = true;
         UtilityToolsMenuItem.SubmenuClosed += (_, _) => _menuOpen = false;
-
-        // 卡片模板放在共用 ResourceDictionary 里，事件统一挂在网格上靠冒泡处理
-        SectionGrid.AddHandler(Button.ClickEvent, new RoutedEventHandler(OnEntryClick));
-        SectionGrid.AddHandler(ContextMenuService.ContextMenuOpeningEvent,
-            new ContextMenuEventHandler(OnEntryContextMenuOpening));
 
         _winKeyHook = new WinKeyDismissHook(Dispatcher);
         _winKeyHook.WindowsKeyPressed += OnWindowsKeyPressed;
@@ -130,6 +125,8 @@ public partial class ShortcutsWindow : Window
             Opacity = 1;
             ShowActivated = showActivated;
             _prewarming = false;
+            // 预热只是一次性布局，不保留开发环境的后台轮询
+            ViewModel.DevEnv.StopPolling();
         }
     }
 
@@ -230,6 +227,9 @@ public partial class ShortcutsWindow : Window
             Show();
         }
 
+        // 窗口真正显示后才开始轮询开发环境服务状态（Prewarm 结束时会把轮询停掉）
+        ViewModel.DevEnv.StartPolling();
+
         _winKeyHook.Install();
         _outsideClickHook.Install();
 
@@ -304,6 +304,7 @@ public partial class ShortcutsWindow : Window
         try
         {
             Hide();
+            ViewModel.DevEnv.StopPolling();
             _winKeyHook.Uninstall();
             _outsideClickHook.Uninstall();
         }
@@ -349,55 +350,6 @@ public partial class ShortcutsWindow : Window
 
     #region 交互
 
-    /// <summary>图标单击启动；事件挂在网格上，由模板按钮冒泡上来。主界面保持打开。</summary>
-    private void OnEntryClick(object sender, RoutedEventArgs e)
-    {
-        if (FindEntry(e.OriginalSource as DependencyObject) is not { } entry)
-            return;
-
-        ViewModel.Message = string.Empty;
-        ViewModel.Launch(entry);
-    }
-
-    private void OnEntryContextMenuOpening(object sender, ContextMenuEventArgs e)
-    {
-        if (FindEntry(e.OriginalSource as DependencyObject) is not { } entry)
-        {
-            // 空白处交给 Root 自己的刷新 / 关闭菜单
-            return;
-        }
-
-        var menu = new ContextMenu();
-        var run = new MenuItem { Header = "运行" };
-        run.Click += (_, _) =>
-        {
-            ViewModel.Message = string.Empty;
-            ViewModel.Launch(entry);
-        };
-        menu.Items.Add(run);
-
-        _menuOpen = true;
-        menu.Closed += (_, _) => _menuOpen = false;
-        menu.PlacementTarget = e.OriginalSource as FrameworkElement;
-        menu.IsOpen = true;
-        e.Handled = true;
-    }
-
-    private static LauncherEntry? FindEntry(DependencyObject? source)
-    {
-        while (source is not null)
-        {
-            if (source is FrameworkElement { DataContext: LauncherEntry entry })
-                return entry;
-
-            source = source is Visual visual
-                ? VisualTreeHelper.GetParent(visual)
-                : LogicalTreeHelper.GetParent(source);
-        }
-
-        return null;
-    }
-
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         switch (e.Key)
@@ -410,6 +362,7 @@ public partial class ShortcutsWindow : Window
             case Key.F5:
                 e.Handled = true;
                 ViewModel.Reload(forceStartMenuRefresh: true);
+                ViewModel.DevEnv.Reload();
                 break;
 
             case Key.Enter:
@@ -516,8 +469,11 @@ public partial class ShortcutsWindow : Window
 
     #region 右键菜单
 
-    private void OnReloadMenu(object sender, RoutedEventArgs e) =>
+    private void OnReloadMenu(object sender, RoutedEventArgs e)
+    {
         ViewModel.Reload(forceStartMenuRefresh: true);
+        ViewModel.DevEnv.Reload();
+    }
 
     private void OnCloseMenu(object sender, RoutedEventArgs e) => HideLauncher();
 
