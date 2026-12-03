@@ -10,7 +10,7 @@ using DevEnv.Core.LavaEnv.Models;
 
 namespace DevEnv.Host.ViewModels;
 
-/// <summary>熔岩环境页：服务 / 软件下载 / 活动下载 / 下载历史 / 镜像 / 扫描 / 数据目录。</summary>
+/// <summary>熔岩环境页：服务 / 软件下载 / 活动下载 / 下载历史 / 镜像 / 扫描。</summary>
 public sealed partial class LavaViewModel : ObservableObject, IDisposable
 {
     private readonly DispatcherTimer _serviceTimer;
@@ -37,7 +37,6 @@ public sealed partial class LavaViewModel : ObservableObject, IDisposable
 
         // 熔岩环境已并入主窗口内容区：轮询由主窗口按工作区与可见性控制，
         // 构造时不启动计时器，避免窗口收起后仍在后台扫进程与读下载历史。
-        LoadDataInfo();
         LoadCatalog();
     }
 
@@ -77,9 +76,8 @@ public sealed partial class LavaViewModel : ObservableObject, IDisposable
     private int _selectedTabIndex;
 
     public IReadOnlyList<string> Tabs { get; } =
-        ["服务", "软件下载", "活动下载", "下载历史", "镜像", "扫描", "数据目录"];
+        ["服务", "软件下载", "活动下载", "下载历史", "镜像", "扫描"];
 
-    private const int TabServices = 0;
     private const int TabDownloads = 1;
     private const int TabActive = 2;
     private const int TabMirrors = 4;
@@ -159,9 +157,6 @@ public sealed partial class LavaViewModel : ObservableObject, IDisposable
     private void OpenDataRoot() => Report(CoreServices.Lava.OpenDataRoot());
 
     [RelayCommand]
-    private void OpenConfigFile() => Report(CoreServices.Lava.OpenConfigFile());
-
-    [RelayCommand]
     private void OpenMirrorsConfig() => Report(CoreServices.Lava.OpenMirrorsConfigFile());
 
     [RelayCommand]
@@ -172,9 +167,6 @@ public sealed partial class LavaViewModel : ObservableObject, IDisposable
 
     [RelayCommand]
     private void OpenDocs() => HostServices.OpenUrl(AppInfo.DocsUrl);
-
-    [RelayCommand]
-    private void OpenRepository() => HostServices.OpenUrl(AppInfo.RepositoryUrl);
 
     #endregion
 
@@ -493,18 +485,6 @@ public sealed partial class LavaViewModel : ObservableObject, IDisposable
             IsScanning = false;
         }
     }
-
-    #endregion
-
-    #region 数据目录
-
-    [ObservableProperty]
-    private LavaDataInfo? _dataInfo;
-
-    private void LoadDataInfo() => DataInfo = CoreServices.Lava.GetDataInfo();
-
-    [RelayCommand]
-    private void RefreshDataInfo() => LoadDataInfo();
 
     #endregion
 

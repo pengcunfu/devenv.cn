@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using DevEnv.Core.Models;
-using DevEnv.Core.LavaEnv;
 using DevEnv.Core.LavaEnv.Models;
 using DevEnv.Core.LavaEnv.Services;
 using LavaAppServices = DevEnv.Core.LavaEnv.Services.AppServices;
@@ -8,7 +7,7 @@ using LavaAppServices = DevEnv.Core.LavaEnv.Services.AppServices;
 namespace DevEnv.Core.Services;
 
 /// <summary>
-/// 熔岩环境：绿色版进程管理、软件下载与目录、环境扫描、镜像配置、数据目录。
+/// 熔岩环境：绿色版进程管理、软件下载与目录、环境扫描、镜像配置。
 /// 逻辑从 <c>LavaEndpoints</c> / <c>LavaExtraEndpoints</c> 原样平移。
 /// </summary>
 public sealed class LavaService
@@ -59,15 +58,6 @@ public sealed class LavaService
     {
         DevEnv.Core.LavaEnv.Models.LavaPaths.EnsureDirectories();
         return OpenDirectory(DevEnv.Core.LavaEnv.Models.LavaPaths.Root);
-    }
-
-    public OperationResult OpenConfigFile()
-    {
-        DevEnv.Core.LavaEnv.Models.LavaPaths.EnsureDirectories();
-        _ = LavaAppServices.Config.Load();
-        if (!File.Exists(DevEnv.Core.LavaEnv.Models.LavaPaths.ConfigFile))
-            return OperationResult.Fail("配置文件不存在");
-        return StartProcess(DevEnv.Core.LavaEnv.Models.LavaPaths.ConfigFile);
     }
 
     /// <summary>打开外部镜像清单；服务构造时已确保模板复制到用户数据目录。</summary>
@@ -284,43 +274,10 @@ public sealed class LavaService
 
     #endregion
 
-    #region 环境扫描 / 数据目录
+    #region 环境扫描
 
     public Task<List<InstalledEnvironment>> ScanAsync() =>
         LavaAppServices.EnvironmentScanner.ScanAllAsync();
-
-    public LavaDataInfo GetDataInfo()
-    {
-        DevEnv.Core.LavaEnv.Models.LavaPaths.EnsureDirectories();
-        var settings = LavaAppServices.Config.Load();
-        return new LavaDataInfo
-        {
-            Root = DevEnv.Core.LavaEnv.Models.LavaPaths.Root,
-            ConfigFile = DevEnv.Core.LavaEnv.Models.LavaPaths.ConfigFile,
-            MirrorsConfigFile = DevEnv.Core.LavaEnv.Models.LavaPaths.MirrorsConfigFile,
-            CacheDir = string.IsNullOrWhiteSpace(settings.CacheDir) ? DevEnv.Core.LavaEnv.Models.LavaPaths.CacheDir : settings.CacheDir,
-            AppsDir = string.IsNullOrWhiteSpace(settings.AppsDir) ? DevEnv.Core.LavaEnv.Models.LavaPaths.AppsDir : settings.AppsDir,
-            HistoryFile = DevEnv.Core.LavaEnv.Models.LavaPaths.DownloadHistoryFile,
-            Settings = new LavaSettingsInfo
-            {
-                AutoExtractPortable = settings.AutoExtractPortable,
-                MaxRetries = settings.MaxRetries,
-                Timeout = settings.Timeout,
-                ChunkSizeMb = settings.ChunkSizeMb,
-                UseSystemProxy = settings.UseSystemProxy,
-                CustomProxy = settings.CustomProxy ?? string.Empty,
-            },
-            About = new LavaAboutInfo
-            {
-                ProductName = AppInfo.ProductName,
-                ProductShortName = AppInfo.ProductShortName,
-                Tagline = AppInfo.ProductTagline,
-                Version = AppInfo.Version,
-                DocsUrl = AppInfo.DocsUrl,
-                RepositoryUrl = AppInfo.RepositoryUrl,
-            },
-        };
-    }
 
     #endregion
 

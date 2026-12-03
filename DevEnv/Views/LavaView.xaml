@@ -341,46 +341,6 @@
                     </DataGrid>
                 </DockPanel>
             </TabItem>
-
-            <!-- ============ 数据目录 ============ -->
-            <TabItem Header="数据目录">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock Text="路径" Style="{DynamicResource SectionTitleStyle}" />
-                                <TextBlock Style="{DynamicResource MonoTextStyle}"><Run Text="根目录: " /><Run Text="{Binding DataInfo.Root, Mode=OneWay}" /></TextBlock>
-                                <TextBlock Style="{DynamicResource MonoTextStyle}"><Run Text="运行时配置: " /><Run Text="{Binding DataInfo.ConfigFile, Mode=OneWay}" /></TextBlock>
-                                <TextBlock Style="{DynamicResource MonoTextStyle}"><Run Text="镜像清单: " /><Run Text="{Binding DataInfo.MirrorsConfigFile, Mode=OneWay}" /></TextBlock>
-                                <TextBlock Style="{DynamicResource MonoTextStyle}"><Run Text="下载缓存: " /><Run Text="{Binding DataInfo.CacheDir, Mode=OneWay}" /></TextBlock>
-                                <TextBlock Style="{DynamicResource MonoTextStyle}"><Run Text="应用目录: " /><Run Text="{Binding DataInfo.AppsDir, Mode=OneWay}" /></TextBlock>
-                                <TextBlock Style="{DynamicResource MonoTextStyle}"><Run Text="下载历史: " /><Run Text="{Binding DataInfo.HistoryFile, Mode=OneWay}" /></TextBlock>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource CardStyle}" Margin="0,0,0,10">
-                            <StackPanel>
-                                <TextBlock Text="当前配置" Style="{DynamicResource SectionTitleStyle}" />
-                                <TextBlock><Run Text="自动解压: " /><Run Text="{Binding DataInfo.Settings.AutoExtractPortable, Mode=OneWay}" /></TextBlock>
-                                <TextBlock><Run Text="最大重试: " /><Run Text="{Binding DataInfo.Settings.MaxRetries, Mode=OneWay}" /><Run Text=" 次" /></TextBlock>
-                                <TextBlock><Run Text="连接超时: " /><Run Text="{Binding DataInfo.Settings.Timeout, Mode=OneWay}" /><Run Text=" 秒" /></TextBlock>
-                                <TextBlock><Run Text="下载块大小: " /><Run Text="{Binding DataInfo.Settings.ChunkSizeMb, Mode=OneWay}" /><Run Text=" MB" /></TextBlock>
-                                <TextBlock><Run Text="系统代理: " /><Run Text="{Binding DataInfo.Settings.UseSystemProxy, Mode=OneWay}" /></TextBlock>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource CardStyle}">
-                            <StackPanel>
-                                <TextBlock Text="{Binding DataInfo.About.ProductName}" />
-                                <TextBlock Text="{Binding DataInfo.About.Tagline}" Style="{DynamicResource PageHintStyle}" />
-                                <TextBlock><Run Text="版本: " /><Run Text="{Binding DataInfo.About.Version, Mode=OneWay}" /></TextBlock>
-                                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                                    <Button Content="官方文档" Margin="0,0,8,0" Padding="10,3" Command="{Binding OpenDocsCommand}" />
-                                    <Button Content="GitHub" Padding="10,3" Command="{Binding OpenRepositoryCommand}" />
-                                </StackPanel>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
         </TabControl>
     </DockPanel>
 </UserControl>

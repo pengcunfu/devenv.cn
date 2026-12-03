@@ -15,39 +15,6 @@ public sealed class LavaProcessItem
     public bool NeedsInstall { get; init; }
 }
 
-public sealed class LavaSettingsInfo
-{
-    public bool AutoExtractPortable { get; init; }
-    public int MaxRetries { get; init; }
-    public int Timeout { get; init; }
-    public int ChunkSizeMb { get; init; }
-    public bool UseSystemProxy { get; init; }
-    public string CustomProxy { get; init; } = string.Empty;
-}
-
-public sealed class LavaAboutInfo
-{
-    public string ProductName { get; init; } = string.Empty;
-    public string ProductShortName { get; init; } = string.Empty;
-    public string Tagline { get; init; } = string.Empty;
-    public string Version { get; init; } = string.Empty;
-    public string DocsUrl { get; init; } = string.Empty;
-    public string RepositoryUrl { get; init; } = string.Empty;
-}
-
-/// <summary>熔岩数据目录页（路径 + 当前配置 + 关于）。</summary>
-public sealed class LavaDataInfo
-{
-    public string Root { get; init; } = string.Empty;
-    public string ConfigFile { get; init; } = string.Empty;
-    public string MirrorsConfigFile { get; init; } = string.Empty;
-    public string CacheDir { get; init; } = string.Empty;
-    public string AppsDir { get; init; } = string.Empty;
-    public string HistoryFile { get; init; } = string.Empty;
-    public LavaSettingsInfo Settings { get; init; } = new();
-    public LavaAboutInfo About { get; init; } = new();
-}
-
 /// <summary>下载记录（历史页 / 活动页共用）。</summary>
 public sealed class DownloadItem
 {

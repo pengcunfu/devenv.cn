@@ -10,7 +10,7 @@
 
 例如：`C:\Users\<用户名>\Documents\FNSoftware\DevEnv`。
 
-其中 `FNSoftware` 为软件提供商目录，`DevEnv` 为程序数据目录。可在 **工具 → 数据目录** 中查看实际路径，并通过编辑熔岩的 `config.json` 调整 `cache_dir` / `apps_dir` 等子路径。
+其中 `FNSoftware` 为软件提供商目录，`DevEnv` 为程序数据目录。可在工具栏「工具 → 目录 → 数据目录」打开实际目录，并通过编辑熔岩的 `config.json` 调整 `cache_dir` / `apps_dir` 等子路径。
 
 ::: tip
 若曾使用旧版独立 DevEnv / 默认目录 `D:\devenv`，可将其中内容整体复制到上述新路径后再打开「熔岩环境」。
