@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Net.Http;
+using System.Text;
 using DevEnv.Core.Components;
 using DevEnv.Core.Models;
 using DevEnv.Core.Updates;
@@ -20,10 +21,13 @@ public sealed class UpdateService
     private static readonly HttpClient Http = CreateHttpClient();
 
     private UpdateManifest? _pending;
-    private string? _stagedDirectory;
-    private int _downloadProgress;
+    private volatile string? _stagedDirectory;
+    private volatile int _downloadProgress;
     private volatile bool _downloading;
     private string? _lastError;
+
+    // 检查更新后的"后台恢复暂存"与用户点击下载可能同时解压同一目录，必须串行化。
+    private readonly object _stagingGate = new();
 
     public bool CanUpdate => CanSelfUpdate();
 
@@ -65,6 +69,7 @@ public sealed class UpdateService
             }
 
             _pending = manifest;
+            RestoreStagedUpdate(manifest);
             return OperationResult.Success($"发现新版本 {manifest.Version}");
         }
         catch (Exception ex)
@@ -85,6 +90,18 @@ public sealed class UpdateService
             return OperationResult.Fail("当前安装不支持自动更新，请手动下载新版");
 
         UpdateManifest manifest = _pending;
+        string directory = Path.Combine(UpdatePaths.UpdatesRoot, manifest.Version);
+
+        // 上次已经解压完成（例如重启过程序）：直接交给用户应用，不重新下载。
+        string? prepared = UpdateStaging.FindPrepared(directory);
+        if (prepared is not null)
+        {
+            _stagedDirectory = prepared;
+            _downloadProgress = 100;
+            Log($"复用已就绪的更新暂存：{prepared}");
+            return OperationResult.Success("更新已下载完成");
+        }
+
         _downloading = true;
         _downloadProgress = 0;
         _lastError = null;
@@ -93,18 +110,38 @@ public sealed class UpdateService
         {
             try
             {
-                string directory = Path.Combine(UpdatePaths.UpdatesRoot, manifest.Version);
                 Directory.CreateDirectory(directory);
-                string zipPath = Path.Combine(directory, "payload.zip");
+                string zipPath = UpdateStaging.PayloadPath(directory);
 
-                await DownloadAsync(manifest, zipPath).ConfigureAwait(false);
-                _stagedDirectory = PrepareStaging(zipPath, directory);
+                // 已下载好的包校验通过就跳过下载（网络中断 / 程序重启后仍可继续）。
+                bool cached = File.Exists(zipPath)
+                    && await ComponentInstaller
+                        .MatchesSha256Async(zipPath, manifest.Sha256)
+                        .ConfigureAwait(false);
+                if (cached)
+                {
+                    Log($"复用已下载的更新包：{zipPath}");
+                }
+                else
+                {
+                    await DownloadAsync(manifest, zipPath).ConfigureAwait(false);
+                }
+
+                string staged;
+                lock (_stagingGate)
+                {
+                    staged = UpdateStaging.Prepare(zipPath, directory);
+                }
+
+                _stagedDirectory = staged;
                 _downloadProgress = 100;
+                Log($"更新包已就绪：{staged}");
             }
             catch (Exception ex)
             {
                 _lastError = ex.Message;
                 _stagedDirectory = null;
+                Log("下载 / 解压更新失败：" + ex);
             }
             finally
             {
@@ -119,17 +156,47 @@ public sealed class UpdateService
     {
         if (_pending is null)
             return OperationResult.Fail("没有待应用的更新");
-        if (string.IsNullOrWhiteSpace(_stagedDirectory) || !Directory.Exists(_stagedDirectory))
-            return OperationResult.Fail("更新尚未下载完成");
         if (Environment.ProcessPath is null)
             return OperationResult.Fail("无法定位当前程序路径");
+
+        string? staged = _stagedDirectory;
+        if (string.IsNullOrWhiteSpace(staged) || !Directory.Exists(staged))
+        {
+            // 程序可能在下载完成后重启过，暂存只存在磁盘上；最后一刻再尝试恢复一次。
+            string directory = Path.Combine(UpdatePaths.UpdatesRoot, _pending.Version);
+            staged = UpdateStaging.FindPrepared(directory);
+            if (staged is null)
+            {
+                string zipPath = UpdateStaging.PayloadPath(directory);
+                if (File.Exists(zipPath))
+                {
+                    try
+                    {
+                        lock (_stagingGate)
+                        {
+                            staged = UpdateStaging.Prepare(zipPath, directory);
+                        }
+                        Log($"应用更新前解压已下载的更新包：{staged}");
+                    }
+                    catch (Exception ex)
+                    {
+                        Log("应用更新前解压失败：" + ex);
+                    }
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(staged) || !Directory.Exists(staged))
+                return OperationResult.Fail("更新尚未下载完成，请重新检查并下载");
+            _stagedDirectory = staged;
+        }
 
         try
         {
             string arguments =
-                $"--updater apply --payload \"{_stagedDirectory}\" --pid {Environment.ProcessId} " +
+                $"--updater apply --payload \"{staged}\" --pid {Environment.ProcessId} " +
                 $"--to {_pending.Version} --from {AppVersionInfo.Display}";
 
+            Log($"启动更新器：{Environment.ProcessPath} {arguments}");
             Process.Start(new ProcessStartInfo(Environment.ProcessPath, arguments)
             {
                 UseShellExecute = false,
@@ -140,6 +207,7 @@ public sealed class UpdateService
         }
         catch (Exception ex)
         {
+            Log("启动更新器失败：" + ex);
             return OperationResult.Fail(ex.Message);
         }
     }
@@ -185,17 +253,21 @@ public sealed class UpdateService
 
         long total = response.Content.Headers.ContentLength ?? manifest.Size;
         await using Stream input = await response.Content.ReadAsStreamAsync().ConfigureAwait(false);
-        await using FileStream output = File.Create(destination);
 
-        byte[] buffer = new byte[81920];
-        long read = 0;
-        int count;
-        while ((count = await input.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+        // File.Create 独占打开目标文件；必须在 SHA256 校验前关掉写句柄，
+        // 否则校验会报「文件正被另一个进程使用」，整次更新失败。
+        await using (FileStream output = File.Create(destination))
         {
-            await output.WriteAsync(buffer.AsMemory(0, count)).ConfigureAwait(false);
-            read += count;
-            if (total > 0)
-                _downloadProgress = (int)Math.Min(99, read * 99 / total);
+            byte[] buffer = new byte[81920];
+            long read = 0;
+            int count;
+            while ((count = await input.ReadAsync(buffer).ConfigureAwait(false)) > 0)
+            {
+                await output.WriteAsync(buffer.AsMemory(0, count)).ConfigureAwait(false);
+                read += count;
+                if (total > 0)
+                    _downloadProgress = (int)Math.Min(99, read * 99 / total);
+            }
         }
 
         _downloadProgress = 99;
@@ -206,35 +278,82 @@ public sealed class UpdateService
         }
     }
 
-    private static string PrepareStaging(string zipPath, string directory)
+    /// <summary>
+    /// 发现新版本后恢复磁盘上的暂存状态：上次已经解压好的直接可用；
+    /// 只有 payload.zip 时在后台校验并解压（不阻塞 UI，也不重复下载）。
+    /// </summary>
+    private void RestoreStagedUpdate(UpdateManifest manifest)
     {
-        string staging = Path.Combine(directory, "staging");
+        string directory = Path.Combine(UpdatePaths.UpdatesRoot, manifest.Version);
+
+        string? prepared = UpdateStaging.FindPrepared(directory);
+        if (prepared is not null)
+        {
+            _stagedDirectory = prepared;
+            _downloadProgress = 100;
+            return;
+        }
+
+        string zipPath = UpdateStaging.PayloadPath(directory);
+        if (!File.Exists(zipPath))
+            return;
+
+        Log($"发现已下载的更新包，尝试复用：{zipPath}");
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                // 用户已经开始下载（可能正在覆盖 zip）时让下载任务负责解压。
+                if (_downloading)
+                    return;
+
+                if (!await ComponentInstaller
+                        .MatchesSha256Async(zipPath, manifest.Sha256)
+                        .ConfigureAwait(false))
+                {
+                    Log("已下载的更新包校验失败，等待重新下载");
+                    TryDeleteFile(zipPath);
+                    return;
+                }
+
+                if (_downloading || !ReferenceEquals(_pending, manifest))
+                    return;
+
+                string staged;
+                lock (_stagingGate)
+                {
+                    if (_downloading)
+                        return;
+                    staged = UpdateStaging.Prepare(zipPath, directory);
+                }
+
+                if (ReferenceEquals(_pending, manifest))
+                {
+                    _stagedDirectory = staged;
+                    _downloadProgress = 100;
+                    Log($"已恢复更新暂存：{staged}");
+                }
+            }
+            catch (Exception ex)
+            {
+                Log("恢复更新暂存失败：" + ex.Message);
+            }
+        });
+    }
+
+    private static void Log(string message)
+    {
         try
         {
-            if (Directory.Exists(staging))
-                Directory.Delete(staging, recursive: true);
-
-            ComponentInstaller.ExtractZipSafe(zipPath, staging);
-
-            string exe = Path.Combine(staging, HostIdentity.ExecutableFileName);
-            if (!File.Exists(exe))
-            {
-                string? nested = Directory
-                    .EnumerateFiles(staging, HostIdentity.ExecutableFileName, SearchOption.AllDirectories)
-                    .FirstOrDefault();
-                if (nested is null)
-                    throw new InvalidDataException($"更新包中缺少 {HostIdentity.ExecutableFileName}");
-                exe = nested;
-            }
-
-            return exe == Path.Combine(staging, HostIdentity.ExecutableFileName)
-                ? staging
-                : Path.GetDirectoryName(exe)!;
+            Directory.CreateDirectory(UpdatePaths.LocalRoot);
+            File.AppendAllText(
+                UpdatePaths.ClientLogPath,
+                $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {message}{Environment.NewLine}",
+                Encoding.UTF8);
         }
         catch
         {
-            TryDeleteDirectory(staging);
-            throw;
+            // 日志失败不影响更新流程。
         }
     }
 
@@ -286,18 +405,6 @@ public sealed class UpdateService
         {
             if (File.Exists(path))
                 File.Delete(path);
-        }
-        catch
-        {
-        }
-    }
-
-    private static void TryDeleteDirectory(string path)
-    {
-        try
-        {
-            if (Directory.Exists(path))
-                Directory.Delete(path, recursive: true);
         }
         catch
         {

@@ -40,6 +40,9 @@ public sealed class UpdateService
     /// <summary>下载进度回调（0..100）。</summary>
     public event Action<int>? ProgressChanged;
 
+    /// <summary>下载 / 解压失败时的原因（宿主已记录日志，这里只用于界面提示）。</summary>
+    public event Action<string>? Failed;
+
     /// <summary>开始下载更新（后台）。</summary>
     public OperationResult StartDownload()
     {
@@ -52,7 +55,12 @@ public sealed class UpdateService
             {
                 var status = Host.GetStatus();
                 ProgressChanged?.Invoke(status.DownloadProgress);
-                if (!status.Downloading) break;
+                if (!status.Downloading)
+                {
+                    if (!status.ReadyToApply && !string.IsNullOrWhiteSpace(status.Error))
+                        Failed?.Invoke(status.Error);
+                    break;
+                }
                 await Task.Delay(300);
             }
         });

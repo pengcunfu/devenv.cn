@@ -18,12 +18,15 @@ public sealed partial class AboutViewModel : ObservableObject, IDisposable
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
         _updateTimer.Tick += (_, _) =>
         {
-            if (Update?.Downloading != true)
-                return;
             Update = CoreServices.Update.GetStatus();
             if (Update.Downloading)
                 return;
+
             _updateTimer.Stop();
+            if (Update.ReadyToApply)
+                UpdateMessage = "更新已下载完成，点击「重启并应用」完成更新。";
+            else if (!string.IsNullOrWhiteSpace(Update.Error))
+                UpdateMessage = $"下载更新失败：{Update.Error}";
         };
 
         Update = CoreServices.Update.GetStatus();
@@ -49,16 +52,24 @@ public sealed partial class AboutViewModel : ObservableObject, IDisposable
     private void DownloadUpdate()
     {
         var result = CoreServices.Update.StartDownload();
-        UpdateMessage = result.Ok ? "开始下载…" : result.DisplayMessage;
-        _updateTimer.Start();
         Update = CoreServices.Update.GetStatus();
+        if (!result.Ok)
+        {
+            UpdateMessage = result.DisplayMessage;
+            return;
+        }
+
+        UpdateMessage = Update.ReadyToApply
+            ? "更新已下载完成，点击「重启并应用」完成更新。"
+            : "开始下载…";
+        _updateTimer.Start();
     }
 
     [RelayCommand]
     private void ApplyUpdate()
     {
         var result = CoreServices.Update.ApplyAndRestart();
-        UpdateMessage = result.DisplayMessage;
+        UpdateMessage = result.Ok ? "正在重启并应用更新…" : result.DisplayMessage;
     }
 
     [RelayCommand]

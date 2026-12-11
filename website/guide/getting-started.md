@@ -9,7 +9,7 @@
 3. 目标机安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)（程序不携带运行时；安装程序会检测并提示）
 4. 从开始菜单、桌面快捷方式或解压目录运行 `燧岚开发盒子.exe`
 
-> 当前版本 **v1.4.0**：[安装程序](https://github.com/pengcunfu/devenv.cn/releases/download/v1.4.0/DevEnv-1.4.0-win-x64-setup.exe) · [便携包](https://github.com/pengcunfu/devenv.cn/releases/download/v1.4.0/DevEnv-1.4.0-win-x64.zip)。
+> 当前版本 **v1.4.1**：[安装程序](https://github.com/pengcunfu/devenv.cn/releases/download/v1.4.1/DevEnv-1.4.1-win-x64-setup.exe) · [便携包](https://github.com/pengcunfu/devenv.cn/releases/download/v1.4.1/DevEnv-1.4.1-win-x64.zip)。
 
 ::: tip
 安装版与便携版都支持应用内更新：打开主窗口菜单「帮助 → 关于与帮助」可检查并自动升级；Office 结构化预览、OCR 与语音引擎在第一次使用或「设置 → 服务与模型」中按需下载。

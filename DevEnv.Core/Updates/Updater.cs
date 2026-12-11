@@ -56,7 +56,13 @@ public static class Updater
         int pid = ParsePid(args);
         Log($"apply：{fromVersion} -> {toVersion}");
 
-        WaitForExit(pid);
+        if (!WaitForExit(pid))
+        {
+            // 主进程还活着时替换 exe 会让新旧实例抢单实例锁，最终只能回滚；
+            // 宁可放弃本次更新，也不要动正在运行的程序。
+            Log("主进程未在 60 秒内退出，取消本次更新");
+            return 1;
+        }
 
         if (!Directory.Exists(payload))
             throw new InvalidOperationException($"找不到更新载荷：{payload}");
@@ -253,10 +259,11 @@ public static class Updater
         throw new IOException($"复制文件失败：{destination}", last);
     }
 
-    private static void WaitForExit(int pid)
+    /// <summary>等待主进程退出；超时返回 false，调用方应放弃替换而不是硬干。</summary>
+    private static bool WaitForExit(int pid)
     {
         if (pid <= 0)
-            return;
+            return true;
 
         DateTime deadline = DateTime.UtcNow.AddSeconds(60);
         while (DateTime.UtcNow < deadline)
@@ -265,20 +272,22 @@ public static class Updater
             {
                 using Process process = Process.GetProcessById(pid);
                 if (process.HasExited)
-                    return;
+                    return true;
             }
             catch (ArgumentException)
             {
-                return;
+                return true;
             }
             catch (Exception ex)
             {
                 Log("等待主进程异常：" + ex.Message);
-                return;
+                return true;
             }
             Thread.Sleep(300);
         }
-        Log("等待主进程退出超时，继续尝试替换");
+
+        Log($"等待主进程退出超时：pid={pid}");
+        return false;
     }
 
     private static bool HasExited(Process process)

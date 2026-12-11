@@ -46,6 +46,12 @@ public partial class UpdateViewModel : ObservableObject
     {
         _updateService = updateService;
         _updateService.ProgressChanged += OnProgressChanged;
+        _updateService.Failed += message =>
+        {
+            Progress = 0;
+            State = UpdateFlowState.Error;
+            Message = $"下载更新失败：{message}";
+        };
     }
 
     /// <summary>检查更新（窗口加载后自动触发）。</summary>

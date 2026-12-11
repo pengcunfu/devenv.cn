@@ -522,34 +522,47 @@ public partial class App : System.Windows.Application
             return;
         _exiting = true;
 
-        _clipboardWatcher?.Dispose();
-        _clipboardWatcher = null;
-        try { CoreServices.ArpGuard.Dispose(); } catch { /* 已在退出路径 */ }
-        if (_tray is not null)
+        // 更新器会等本进程退出后才替换 exe；任何清理步骤出错都不能拦住退出。
+        try
         {
-            _tray.Visible = false;
-            _tray.Dispose();
-            _tray = null;
+            _clipboardWatcher?.Dispose();
+            _clipboardWatcher = null;
+            try { CoreServices.ArpGuard.Dispose(); } catch { /* 已在退出路径 */ }
+            if (_tray is not null)
+            {
+                _tray.Visible = false;
+                _tray.Dispose();
+                _tray = null;
+            }
+
+            if (_hotkeyHook is not null && _hotkeySource is not null)
+                _hotkeySource.RemoveHook(_hotkeyHook);
+            _hotkeyHook = null;
+            _hotkeys?.Dispose();
+            _hotkeys = null;
+            try { _hotkeySource?.Dispose(); } catch { /* 已在退出路径 */ }
+            _hotkeySource = null;
+
+            ToolWindowHost.CloseAll();
+            ShortcutWindowHost.Close();
+            AboutHelpDialogHost.Close();
+            SettingsDialogHost.Close();
+            _translatorWindow?.PrepareForExit();
+            _clipboardWindow?.PrepareForExit();
+            try { _translatorWindow?.Close(); } catch { /* 已在退出路径 */ }
+            try { _clipboardWindow?.Close(); } catch { /* 已在退出路径 */ }
+            try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }
         }
-
-        if (_hotkeyHook is not null && _hotkeySource is not null)
-            _hotkeySource.RemoveHook(_hotkeyHook);
-        _hotkeyHook = null;
-        _hotkeys?.Dispose();
-        _hotkeys = null;
-        try { _hotkeySource?.Dispose(); } catch { /* 已在退出路径 */ }
-        _hotkeySource = null;
-
-        ToolWindowHost.CloseAll();
-        ShortcutWindowHost.Close();
-        AboutHelpDialogHost.Close();
-        SettingsDialogHost.Close();
-        _translatorWindow?.PrepareForExit();
-        _clipboardWindow?.PrepareForExit();
-        try { _translatorWindow?.Close(); } catch { /* 已在退出路径 */ }
-        try { _clipboardWindow?.Close(); } catch { /* 已在退出路径 */ }
-        try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }
-        Shutdown();
+        catch (Exception ex)
+        {
+            WriteCrashLog(ex, "ExitApp");
+        }
+        finally
+        {
+            try { Shutdown(); } catch { /* 已在退出路径 */ }
+            // 个别 COM / 浏览器子进程会让 WPF 清理滞留；更新器和用户都要求进程确实退出。
+            Environment.Exit(0);
+        }
     }
 
     private static System.Drawing.Icon? LoadAppIcon()
