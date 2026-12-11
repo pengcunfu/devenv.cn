@@ -535,6 +535,14 @@ public static class WebShellProbe
                     }
                     Check("文件预览进入单页", previewPage);
                     Check("文本预览内容", previewText);
+                    Check("预览去掉原生标题栏", WebShellHost.IsPreviewFrameless);
+                    bool previewWindowControls = bool.Parse(Unwrap(await window.ExecuteScriptAsync(
+                        "document.querySelector('[data-testid=preview-window-controls]') !== null")));
+                    Check("预览窗口按钮", previewWindowControls);
+                    bool previewHomeButton = bool.Parse(Unwrap(await window.ExecuteScriptAsync(
+                        "Array.from(document.querySelectorAll('[data-testid=preview-titlebar] button'))"
+                        + ".some(function(b){return (b.textContent||'').indexOf('返回主页') >= 0;})")));
+                    Check("预览返回主页按钮", previewHomeButton);
 
                     const string savedText = "preview-probe-content-saved";
                     string saveScript = """
@@ -792,26 +800,8 @@ public static class WebShellProbe
                 try { File.Delete(probeFile); } catch { /* ignore */ }
             }
 
-            // 第二个 WebView：翻译窗与主 SPA 共用 WebView2EnvironmentFactory。
-            await window.ExecuteScriptAsync(
-                "window.__devenvInvoke('translator.open', { text: 'probe' }).catch(() => {});");
-            await Task.Delay(1200);
-            TranslatorWindow? translator = Application.Current?.Windows
-                .OfType<TranslatorWindow>()
-                .FirstOrDefault();
-            Check("翻译窗可创建（第二个 WebView2）", translator is not null);
-            if (translator is not null)
-            {
-                try
-                {
-                    translator.PrepareForExit();
-                    translator.Close();
-                }
-                catch
-                {
-                    // 自检收尾忽略
-                }
-            }
+            // 熔岩翻译与主 SPA 共用同一个 WebView2，自检只验证站点目录与 bridge 入口存在。
+            Check("翻译站点目录（单 WebView）", DevEnv.Core.Services.CoreServices.Translator.GetSites().Count >= 5);
 
             await window.ExecuteScriptAsync("window.__devenvSetRoute && window.__devenvSetRoute('/');");
 

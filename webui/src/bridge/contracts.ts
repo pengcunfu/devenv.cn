@@ -659,6 +659,10 @@ export interface Api {
     params: void
     result: { ok: boolean; small: boolean }
   }
+  'window.state': { params: void; result: { state: string; maximized: boolean } }
+  'window.minimize': { params: void; result: OperationResult }
+  'window.toggleMaximize': { params: void; result: { ok: boolean; maximized: boolean } }
+  'window.drag': { params: void; result: OperationResult }
   'arp.settings': {
     params: { autoStart: boolean; autoRepair: boolean; notify: boolean; intervalSeconds: number }
     result: OperationResult
@@ -706,6 +710,7 @@ export interface EventMap {
   'arp.scan.done': { ok: boolean; message: string }
   'preview.open': { paths: string[] }
   'preview.closed': Record<string, never>
+  'window.stateChanged': { state: string; maximized: boolean }
 }
 
 export interface ProcessRow {

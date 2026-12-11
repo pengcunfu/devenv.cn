@@ -5,6 +5,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows;
+using System.Windows.Threading;
 using System.Text.RegularExpressions;
 using DevEnv.Core;
 using DevEnv.Core.Codec;
@@ -146,6 +147,11 @@ internal sealed class WebShellBridge : IDisposable
         long id = 0;
         try
         {
+            // 外部翻译站注入的浮动条用 chrome.webview.postMessage 发回控制消息，
+            // 来源不是 devenv.local，单独走翻译模式的白名单校验。
+            if (_window.TryHandleTranslatorMessage(e.Source, e.WebMessageAsJson))
+                return;
+
             if (!IsTrustedOrigin(e.Source))
             {
                 LogError($"拒绝来源不明的 WebMessage：{e.Source}", "WebShellBridge");
@@ -1317,15 +1323,12 @@ internal sealed class WebShellBridge : IDisposable
             case "translator.open":
             {
                 string? text = GetString(parameters, "text");
-                if (Application.Current is App app)
+                _window.OpenTranslator(new TranslatorRequest
                 {
-                    app.ShowTranslatorWindow(new TranslatorRequest
-                    {
-                        Visible = true,
-                        FillClipboard = string.IsNullOrEmpty(text),
-                        Text = string.IsNullOrEmpty(text) ? null : text,
-                    });
-                }
+                    Visible = true,
+                    FillClipboard = string.IsNullOrEmpty(text),
+                    Text = string.IsNullOrEmpty(text) ? null : text,
+                });
                 return new OperationDto { Ok = true, Message = "已打开熔岩翻译" };
             }
 
@@ -1339,6 +1342,38 @@ internal sealed class WebShellBridge : IDisposable
             {
                 _ = _window.Dispatcher.BeginInvoke(new Action(_window.Hide));
                 return new OperationDto { Ok = true, Message = "已隐藏主窗口" };
+            }
+
+            case "window.state":
+                return new
+                {
+                    state = _window.WindowState switch
+                    {
+                        WindowState.Minimized => "minimized",
+                        WindowState.Maximized => "maximized",
+                        _ => "normal",
+                    },
+                    maximized = _window.WindowState == WindowState.Maximized,
+                };
+
+            case "window.minimize":
+            {
+                _ = _window.Dispatcher.BeginInvoke(new Action(_window.MinimizeWindow));
+                return new OperationDto { Ok = true, Message = "已最小化" };
+            }
+
+            case "window.toggleMaximize":
+            {
+                bool maximized = _window.ToggleMaximize();
+                return new { ok = true, maximized };
+            }
+
+            case "window.drag":
+            {
+                // 先返回结果，再进入系统移动循环，避免 RPC 响应被模态拖拽阻塞。
+                _ = _window.Dispatcher.BeginInvoke(
+                    new Action(_window.BeginWindowDrag), DispatcherPriority.Input);
+                return new OperationDto { Ok = true, Message = "开始拖动" };
             }
 
             case "log.error":

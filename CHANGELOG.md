@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+### Added
+- 文件预览标题栏增加「返回主页」按钮，退出预览后固定回到 SPA 首页，不再依赖浏览器历史栈
+- 熔岩翻译改用主 WebView2：删除独立 `TranslatorWindow` 与第二个 WebView2，`Alt+Space`、托盘与菜单直接导航到翻译站，页面右上角注入「返回主页 / 站点切换 / 填充剪贴板」浮动条；回到 `devenv.local` 后自动恢复 SPA，站点选择与剪贴板填充行为保持不变
+
+### Changed
+- 顶部「系统工具 / 内置工具 / 实用工具」菜单改为每行三列卡片布局，分类标题跨列，宽度与窗口自适应
+- 空格预览改为无边框窗口：进入 `#/preview` 时去掉 Windows 原生标题栏，改由 Vue 预览页标题栏提供最小化、最大化 / 还原、关闭按钮与拖动区；拖动经 bridge 走系统移动循环，保留贴边与最大化还原，退出预览时恢复原生标题栏、窗口几何与置顶状态。新增 `window.state` / `window.minimize` / `window.toggleMaximize` / `window.drag` 与 `window.stateChanged` 事件，`--webui-full-check` 增加“预览去掉原生标题栏”和“预览窗口按钮”两项断言
+
 ## [2.0.0] - 2026-12-11
 
 ### Added

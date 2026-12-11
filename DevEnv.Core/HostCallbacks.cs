@@ -2,7 +2,7 @@ using DevEnv.Core.ArpGuard.Models;
 
 namespace DevEnv.Core;
 
-/// <summary>由 WPF 宿主注入的 UI 回调（文件对话框、托盘、翻译窗、剪贴板写入等）。</summary>
+/// <summary>由 WPF 宿主注入的 UI 回调（文件对话框、托盘、熔岩翻译、剪贴板写入等）。</summary>
 public static class HostCallbacks
 {
     public static Func<string?>? PickExecutable { get; set; }

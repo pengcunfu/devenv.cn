@@ -103,7 +103,7 @@ async function openTranslator() {
           <li><code>theme.set</code><span>立即切换深浅色</span></li>
           <li><code>tool.open</code><span>按 id 切换到 SPA 工具路由</span></li>
           <li><code>system.run</code><span>运行系统工具</span></li>
-          <li><code>translator.open</code><span>打开独立翻译 WebView</span></li>
+          <li><code>translator.open</code><span>在主 WebView 打开熔岩翻译</span></li>
         </ul>
       </el-card>
     </div>
@@ -113,7 +113,7 @@ async function openTranslator() {
       :closable="false"
       show-icon
       title="Vue 单页壳"
-      description="单窗口、单 WebView2、Bridge、主题、设置四页签、21 个工具、开发环境、熔岩环境、剪贴板与文件预览均已在 Vue 内完成；翻译窗为第二个独立 WebView，截图 / OCR / 取色 / 语音浮层保持原生。"
+      description="单窗口、单 WebView2、Bridge、主题、设置四页签、21 个工具、开发环境、熔岩环境、剪贴板、文件预览与熔岩翻译均已在 Vue 内完成；截图 / OCR / 取色 / 语音浮层保持原生。"
     />
   </section>
 </template>

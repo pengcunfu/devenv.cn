@@ -79,7 +79,7 @@ public sealed class ShellPreviewService : IDisposable
     {
         // 预览 / 关闭快捷键都是单键：带 Alt / Ctrl / Win 时放行给系统与 RegisterHotKey。
         // 否则低级键盘钩子会把 Alt + 空格（熔岩翻译）、Alt + Esc（切换窗口）这类组合键吞掉，
-        // 表现为资源管理器 / 桌面里 Alt + 空格呼不出翻译窗。
+        // 表现为资源管理器 / 桌面里 Alt + 空格呼不出熔岩翻译。
         if (HasSystemModifier()) return false;
 
         // 文件夹预览的路径框等文本输入框需要正常输入空格，不把它当成关闭预览

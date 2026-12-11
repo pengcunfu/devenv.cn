@@ -35,7 +35,6 @@ public partial class App : System.Windows.Application
     private GlobalHotkeys? _hotkeys;
     private HwndSourceHook? _hotkeyHook;
     private ClipboardWatcher? _clipboardWatcher;
-    private TranslatorWindow? _translatorWindow;
     private SigXorHost? _sigXor;
     private bool _exiting;
 
@@ -604,8 +603,6 @@ public partial class App : System.Windows.Application
             _hotkeySource = null;
 
             WebShellHost.Close();
-            _translatorWindow?.PrepareForExit();
-            try { _translatorWindow?.Close(); } catch { /* 已在退出路径 */ }
             try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }        }
         catch (Exception ex)
         {
@@ -725,21 +722,10 @@ public partial class App : System.Windows.Application
             Dispatcher.BeginInvoke(new Action(Apply));
     }
 
-    /// <summary>唤起 / 隐藏翻译窗（WPF 外壳 + WebView2）。</summary>
+    /// <summary>唤起熔岩翻译：在主 WebView2 内导航到翻译站，不再创建第二个窗口。</summary>
     internal void ShowTranslatorWindow(TranslatorRequest request)
     {
-        Dispatcher.BeginInvoke(new Action(() =>
-        {
-            _translatorWindow ??= CreateTranslatorWindow();
-            if (!request.Visible)
-            {
-                _translatorWindow.HideAndRelease();
-                return;
-            }
-            AttachOwnerIfMainVisible(_translatorWindow);
-            _translatorWindow.ShowAndActivate();
-            _translatorWindow.Apply(request);
-        }));
+        Dispatcher.BeginInvoke(new Action(() => WebShellHost.ShowTranslator(request)));
     }
 
     /// <summary>唤起剪贴板页（SPA 路由）。</summary>
@@ -747,30 +733,6 @@ public partial class App : System.Windows.Application
     {
         if (visible)
             WebShellHost.Open("/clipboard");
-    }
-
-    private void AttachOwnerIfMainVisible(Window window)
-    {
-        if (MainWindow is { IsVisible: true } owner && window.Owner is null)
-            window.Owner = owner;
-    }
-
-    private TranslatorWindow CreateTranslatorWindow()
-    {
-        var window = new TranslatorWindow();
-        // 只有启动器可见时才挂 Owner：owner 隐藏时 owned 窗口也不会显示
-        if (MainWindow is { IsVisible: true } owner)
-            window.Owner = owner;
-        if (Dispatcher.CheckAccess() || _tray is null)
-            return window;
-
-        // 环境创建是异步的，共享 Environment 让浏览器进程复用
-        _ = Dispatcher.InvokeAsync(async () =>
-        {
-            var env = await WebView.WebView2EnvironmentFactory.GetSharedAsync();
-            window.AttachEnvironment(env);
-        });
-        return window;
     }
 
     #endregion

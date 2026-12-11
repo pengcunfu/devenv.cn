@@ -75,8 +75,10 @@ async function run(item: CatalogItem) {
                 <span class="menu-glyph" :style="{ color: item.color }">
                   {{ item.glyph || '•' }}
                 </span>
-                <span class="menu-label">{{ item.title }}</span>
-                <span v-if="item.description" class="menu-description">{{ item.description }}</span>
+                <span class="menu-text">
+                  <span class="menu-label">{{ item.title }}</span>
+                  <span v-if="item.description" class="menu-description">{{ item.description }}</span>
+                </span>
               </el-dropdown-item>
             </template>
           </el-dropdown-menu>
@@ -131,6 +133,7 @@ async function run(item: CatalogItem) {
 }
 
 .menu-glyph {
+  flex-shrink: 0;
   width: 18px;
   margin-right: 8px;
   font-family: 'Segoe MDL2 Assets', 'Segoe Fluent Icons', sans-serif;
@@ -138,17 +141,30 @@ async function run(item: CatalogItem) {
   text-align: center;
 }
 
+.menu-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
 .menu-label {
-  min-width: 96px;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .menu-description {
-  margin-left: 18px;
+  overflow: hidden;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.menu-category {
+.menu-popup :deep(.menu-category) {
+  grid-column: 1 / -1;
+  margin-top: 4px;
   color: var(--text-muted) !important;
   font-size: 11px !important;
   letter-spacing: 0.04em;
@@ -156,6 +172,23 @@ async function run(item: CatalogItem) {
 }
 
 .menu-popup {
-  min-width: 280px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(190px, 1fr));
+  gap: 1px 4px;
+  min-width: 620px;
+  max-width: min(960px, calc(100vw - 24px));
+  max-height: min(70vh, 640px);
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.menu-popup :deep(.menu-item) {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: auto;
+  min-height: 42px;
+  padding: 5px 8px !important;
+  border-radius: 6px;
 }
 </style>

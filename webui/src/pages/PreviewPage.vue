@@ -22,6 +22,7 @@ const saving = ref(false)
 const hexEditing = ref(false)
 const hexDraft = ref('')
 const smallMode = ref(false)
+const maximized = ref(false)
 const imageScale = ref(1)
 const imageX = ref(0)
 const imageY = ref(0)
@@ -29,6 +30,7 @@ const imageDragging = ref(false)
 const folderHistory = ref<string[]>([])
 const folderIndex = ref(-1)
 const dragStart = { x: 0, y: 0, imageX: 0, imageY: 0 }
+let goHomeAfterClose = false
 const unsubscribers: Array<() => void> = []
 
 const currentPath = computed(() => queue.value[index.value] ?? '')
@@ -129,6 +131,20 @@ async function close() {
   }
 }
 
+/** 退出预览并回到 SPA 首页，不受浏览器历史栈影响。 */
+async function backHome() {
+  goHomeAfterClose = true
+  try {
+    await rpc.invoke('preview.close')
+  } catch {
+    // 继续走本地跳转
+  }
+  if (route.path === '/preview') {
+    goHomeAfterClose = false
+    await router.push('/')
+  }
+}
+
 async function toggleSmall() {
   try {
     const result = await rpc.invoke('preview.toggleSmall')
@@ -136,6 +152,51 @@ async function toggleSmall() {
   } catch (exception) {
     ElMessage.error(exception instanceof Error ? exception.message : String(exception))
   }
+}
+
+function minimizeWindow() {
+  void rpc.invoke('window.minimize').catch(() => {})
+}
+
+async function toggleMaximizeWindow() {
+  try {
+    const result = await rpc.invoke('window.toggleMaximize')
+    maximized.value = result.maximized
+  } catch {
+    // 宿主未就绪时忽略
+  }
+}
+
+/** 标题栏拖拽交给宿主走系统移动循环，支持贴边与最大化还原。 */
+const windowDrag = { armed: false, startX: 0, startY: 0 }
+
+function startWindowDrag(event: PointerEvent) {
+  if (event.button !== 0) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a, input, textarea, select')) return
+  windowDrag.armed = true
+  windowDrag.startX = event.clientX
+  windowDrag.startY = event.clientY
+  window.addEventListener('pointermove', onWindowDragMove)
+  window.addEventListener('pointerup', endWindowDrag)
+  window.addEventListener('pointercancel', endWindowDrag)
+}
+
+/** 手指/鼠标确实拖动后才进入系统移动循环，避免单纯点击标题栏时卡在拖动态。 */
+function onWindowDragMove(event: PointerEvent) {
+  if (!windowDrag.armed) return
+  if (Math.abs(event.clientX - windowDrag.startX) < 4
+    && Math.abs(event.clientY - windowDrag.startY) < 4)
+    return
+  endWindowDrag()
+  void rpc.invoke('window.drag').catch(() => {})
+}
+
+function endWindowDrag() {
+  windowDrag.armed = false
+  window.removeEventListener('pointermove', onWindowDragMove)
+  window.removeEventListener('pointerup', endWindowDrag)
+  window.removeEventListener('pointercancel', endWindowDrag)
 }
 
 function goBack() {
@@ -359,10 +420,28 @@ onMounted(async () => {
       folderHistory.value = []
       folderIndex.value = -1
       smallMode.value = false
+      maximized.value = false
       void load(payload.paths[0])
     }),
-    rpc.on('preview.closed', () => goBack()),
+    rpc.on('preview.closed', () => {
+      if (goHomeAfterClose) {
+        goHomeAfterClose = false
+        void router.push('/')
+        return
+      }
+      goBack()
+    }),
+    rpc.on('window.stateChanged', (payload) => {
+      maximized.value = payload.maximized
+    }),
   )
+
+  try {
+    const state = await rpc.invoke('window.state')
+    maximized.value = state.maximized
+  } catch {
+    // 旧宿主没有该方法时按还原状态处理
+  }
 
   try {
     const current = await rpc.invoke('preview.current')
@@ -386,6 +465,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  endWindowDrag()
   for (const unsubscribe of unsubscribers)
     unsubscribe()
   window.removeEventListener('keydown', onKeydown)
@@ -394,17 +474,45 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="preview-page" data-testid="preview-page">
-    <header class="preview-header">
+    <header
+      class="preview-header"
+      data-testid="preview-titlebar"
+      @pointerdown="startWindowDrag"
+      @dblclick="toggleMaximizeWindow"
+    >
       <div class="preview-title">
         <strong>{{ data?.name ?? '文件预览' }}</strong>
         <span v-if="data" class="preview-meta">{{ kindLabel }} · {{ data.sizeText }} · {{ data.path }}</span>
       </div>
-      <div class="preview-actions">
+      <div class="preview-actions" @pointerdown.stop @dblclick.stop>
+        <el-button size="small" text @click="backHome">返回主页</el-button>
         <el-button size="small" text :disabled="!canPrev" @click="go(-1)">← 上一个</el-button>
         <el-button size="small" text :disabled="!canNext" @click="go(1)">下一个 →</el-button>
         <el-button size="small" text @click="toggleSmall">{{ smallMode ? '还原' : '小窗' }}</el-button>
         <el-button size="small" text @click="openLegacy">旧预览窗</el-button>
-        <el-button size="small" text type="danger" @click="close">关闭</el-button>
+        <span class="window-controls" data-testid="preview-window-controls">
+          <button type="button" class="window-control" title="最小化" aria-label="最小化" @click="minimizeWindow">
+            <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 5h6" /></svg>
+          </button>
+          <button
+            type="button"
+            class="window-control"
+            :title="maximized ? '还原' : '最大化'"
+            :aria-label="maximized ? '还原' : '最大化'"
+            @click="toggleMaximizeWindow"
+          >
+            <svg v-if="maximized" viewBox="0 0 10 10" aria-hidden="true">
+              <rect x="1.5" y="3" width="5" height="5" />
+              <path d="M4 3V1.5h4.5V6H8" />
+            </svg>
+            <svg v-else viewBox="0 0 10 10" aria-hidden="true">
+              <rect x="2" y="2" width="6" height="6" />
+            </svg>
+          </button>
+          <button type="button" class="window-control window-control--close" title="关闭预览" aria-label="关闭预览" @click="close">
+            <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5l5 5M7.5 2.5l-5 5" /></svg>
+          </button>
+        </span>
       </div>
     </header>
 
@@ -596,10 +704,14 @@ onBeforeUnmount(() => {
   padding: 6px 12px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .preview-title {
   display: flex;
+  flex: 1;
   flex-direction: column;
   min-width: 0;
 }
@@ -622,7 +734,51 @@ onBeforeUnmount(() => {
 .preview-actions {
   display: flex;
   flex-shrink: 0;
+  align-items: center;
   gap: 2px;
+}
+
+.window-controls {
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  margin-left: 6px;
+  padding-left: 2px;
+  border-left: 1px solid var(--border);
+}
+
+.window-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-secondary, var(--text));
+  cursor: default;
+}
+
+.window-control svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.window-control:hover {
+  background: var(--surface-alt, rgba(127, 127, 127, 0.14));
+  color: var(--text);
+}
+
+.window-control--close:hover {
+  background: #e81123;
+  color: #fff;
 }
 
 .preview-alert {

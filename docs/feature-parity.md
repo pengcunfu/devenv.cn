@@ -62,7 +62,7 @@
 
 | 功能 | 旧实现 | 新实现 | 状态 |
 |------|--------|--------|------|
-| 熔岩翻译 | `TranslatorWindow`（WebView2） | 保留独立 WebView2；SPA 入口 | 保留原生 |
+| 熔岩翻译 | `TranslatorWindow`（已删除） | 主 WebView2 内加载翻译站 + 注入浮动条 | P6 已迁移 |
 | 熔岩剪贴板 | `ClipboardWindow`（已删除） | `#/clipboard` | P6 已迁移 |
 | 文件快速预览 | `ShellPreviewWindow`（仅不支持格式回退） | `#/preview` | P5 已迁移 |
 | 截图 / OCR / 取色 | SigXor 原生浮层 | 保留原生 | 保留原生 |

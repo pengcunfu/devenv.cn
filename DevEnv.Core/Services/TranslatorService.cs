@@ -21,7 +21,7 @@ public sealed class TranslatorService
 
     public string GetLastSiteId() => _config.Current.General.LastWebSiteId;
 
-    /// <summary>切换默认引擎；<paramref name="open"/> 为 true 时顺带唤起翻译窗。</summary>
+    /// <summary>切换默认引擎；<paramref name="open"/> 为 true 时顺带打开熔岩翻译。</summary>
     public TranslateSiteInfo SetDefaultSite(string? id, bool open = false, bool fillClipboard = false)
     {
         var site = WebTranslateCatalog.FindById(id) ?? WebTranslateCatalog.All[0];
@@ -58,7 +58,7 @@ public sealed class TranslatorService
         };
     }
 
-    /// <summary>唤起 / 隐藏翻译窗（由菜单、热键、入口页调用）。</summary>
+    /// <summary>打开 / 关闭熔岩翻译（由菜单、热键、入口页调用）。</summary>
     public static void ShowTranslator(TranslatorRequest request) =>
         HostCallbacks.OnShowTranslator?.Invoke(request);
 

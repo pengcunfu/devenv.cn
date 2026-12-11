@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
@@ -18,8 +19,8 @@ namespace DevEnv.Host.WebShell;
 
 /// <summary>
 /// 产品主窗口（Vue 壳）：Windows 原生标题栏 + 一个 WebView2。
-/// 工具窗、设置、关于、剪贴板、文件预览都在 SPA 内路由；翻译窗是第二个 WebView，
-/// 截图 / OCR / 语音浮层保持原生。
+/// 工具窗、设置、关于、剪贴板、文件预览都在 SPA 内路由；熔岩翻译复用同一个
+/// WebView2 加载翻译站；截图 / OCR / 语音浮层保持原生。
 /// </summary>
 public partial class WebShellWindow : Window
 {
@@ -39,11 +40,13 @@ public partial class WebShellWindow : Window
     private string? _lastFailure;
     private IReadOnlyList<string> _previewPaths = [];
     private bool _previewMode;
+    private bool _previewFrameless;
     private bool _previewWasVisible;
     private bool _previewSavedTopmost;
     private bool _previewSmall;
     private Rect _previewSavedBounds;
     private Rect _previewSmallSavedBounds;
+    private HwndSource? _previewFrameSource;
 
     public WebShellWindow()
     {
@@ -58,6 +61,16 @@ public partial class WebShellWindow : Window
         // 与旧启动器一致：可见期间监听真实 Win 键按下，先把主窗口收起，
         // 让开始菜单正常浮出来；隐藏后立即卸载钩子。
         IsVisibleChanged += OnIsVisibleChanged;
+
+        // 窗口句柄重建（DPI 切换等）后补回预览用的无边框样式与最大化修正。
+        SourceInitialized += (_, _) =>
+        {
+            _previewFrameSource = null;
+            if (_previewMode)
+                ApplyPreviewFrame();
+        };
+
+        StateChanged += OnWindowStateChanged;
     }
 
     public event EventHandler? BridgeReady;
@@ -71,6 +84,9 @@ public partial class WebShellWindow : Window
     public string? LastFailure => _lastFailure;
 
     public bool IsPreviewMode => _previewMode;
+
+    /// <summary>预览模式是否已去掉原生标题栏（由 Vue 绘制窗口按钮与拖拽区）。</summary>
+    public bool IsPreviewFrameless => _previewFrameless;
 
     public IReadOnlyList<string> PreviewPaths => _previewPaths;
 
@@ -100,6 +116,7 @@ public partial class WebShellWindow : Window
 
         _previewPaths = paths.ToList();
         Topmost = true;
+        WindowState = WindowState.Normal;
         Width = LauncherGeometry.Width;
         Height = LauncherGeometry.Height;
         if (!IsVisible)
@@ -113,8 +130,11 @@ public partial class WebShellWindow : Window
             Activate();
         }
 
+        // 预览页自带标题栏与窗口按钮，去掉系统标题栏，免得出现两层窗口装饰。
+        SetPreviewFrameless(true);
         SetRoute("/preview");
         _bridge?.PostPreviewOpen(_previewPaths);
+        PostWindowState();
     }
 
     /// <summary>预览小窗：保存当前几何，置顶缩到鼠标所在屏右上角；再次调用还原。</summary>
@@ -129,6 +149,8 @@ public partial class WebShellWindow : Window
             return false;
         }
 
+        if (WindowState != WindowState.Normal)
+            WindowState = WindowState.Normal;
         _previewSmall = true;
         _previewSmallSavedBounds = new Rect(Left, Top, Width, Height);
         var area = CursorScreen.GetWorkAreaDip();
@@ -157,7 +179,7 @@ public partial class WebShellWindow : Window
         }
     }
 
-    /// <summary>退出预览模式：恢复原几何、置顶状态与可见性，并通知 SPA 返回。</summary>
+    /// <summary>退出预览模式：恢复原几何、标题栏、置顶状态与可见性，并通知 SPA 返回。</summary>
     public void ExitPreviewMode()
     {
         if (!_previewMode)
@@ -165,6 +187,9 @@ public partial class WebShellWindow : Window
 
         ExitPreviewSmall();
         _previewMode = false;
+        if (WindowState != WindowState.Normal)
+            WindowState = WindowState.Normal;
+        SetPreviewFrameless(false);
         Topmost = _previewSavedTopmost;
         if (!_previewSavedBounds.IsEmpty)
         {
@@ -176,8 +201,171 @@ public partial class WebShellWindow : Window
 
         _previewPaths = [];
         _bridge?.PostPreviewClosed();
+        PostWindowState();
         if (!_previewWasVisible)
             Hide();
+    }
+
+    /// <summary>Vue 标题栏按钮：最小化主窗口。</summary>
+    public void MinimizeWindow() => WindowState = WindowState.Minimized;
+
+    /// <summary>Vue 标题栏按钮：在最大化与还原之间切换，返回切换后的状态。</summary>
+    public bool ToggleMaximize()
+    {
+        WindowState = WindowState == WindowState.Maximized
+            ? WindowState.Normal
+            : WindowState.Maximized;
+        return WindowState == WindowState.Maximized;
+    }
+
+    /// <summary>
+    /// Vue 标题栏拖拽：交回系统完成移动循环，保证跟手、支持贴边与最大化还原。
+    /// 由 bridge 在 RPC 返回后调度，避免消息处理期间进入模态循环。
+    /// </summary>
+    public void BeginWindowDrag()
+    {
+        IntPtr hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero)
+            return;
+
+        ReleaseCapture();
+        _ = SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, IntPtr.Zero);
+    }
+
+    private void SetPreviewFrameless(bool frameless)
+    {
+        _previewFrameless = frameless;
+        ApplyPreviewFrame();
+    }
+
+    /// <summary>
+    /// 预览模式切换系统标题栏。直接改 WS_CAPTION 而不是 WindowStyle，避免 WPF 重建窗口
+    /// 导致 WebView2 重新初始化；WS_THICKFRAME 保留，窗口仍可拖动边缘缩放。
+    /// </summary>
+    private void ApplyPreviewFrame()
+    {
+        IntPtr hwnd = new WindowInteropHelper(this).Handle;
+        if (hwnd == IntPtr.Zero)
+            return;
+
+        int style = GetWindowLong(hwnd, GWL_STYLE);
+        bool hasCaption = (style & WS_CAPTION) == WS_CAPTION;
+        if (hasCaption != _previewFrameless)
+        {
+            UpdatePreviewMaximizeHook(hwnd);
+            return;
+        }
+
+        style = _previewFrameless ? style & ~WS_CAPTION : style | WS_CAPTION;
+        _ = SetWindowLong(hwnd, GWL_STYLE, style);
+        _ = SetWindowPos(
+            hwnd,
+            IntPtr.Zero,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        UpdatePreviewMaximizeHook(hwnd);
+    }
+
+    /// <summary>
+    /// 去掉 WS_CAPTION 后系统按整块屏幕最大化，会盖住任务栏；预览模式下自己按工作区
+    /// 修正 WM_GETMINMAXINFO，并保留 WS_THICKFRAME 的不可见边框。
+    /// </summary>
+    private void UpdatePreviewMaximizeHook(IntPtr hwnd)
+    {
+        if (_previewFrameless)
+        {
+            if (_previewFrameSource?.Handle == hwnd)
+                return;
+            if (_previewFrameSource is not null)
+            {
+                try
+                {
+                    _previewFrameSource.RemoveHook(OnPreviewMessage);
+                }
+                catch
+                {
+                    // 旧句柄已销毁
+                }
+                _previewFrameSource = null;
+            }
+
+            _previewFrameSource = HwndSource.FromHwnd(hwnd);
+            _previewFrameSource?.AddHook(OnPreviewMessage);
+        }
+        else if (_previewFrameSource is not null)
+        {
+            try
+            {
+                _previewFrameSource.RemoveHook(OnPreviewMessage);
+            }
+            catch
+            {
+                // 旧句柄已销毁
+            }
+            _previewFrameSource = null;
+        }
+    }
+
+    private IntPtr OnPreviewMessage(
+        IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg != WM_GETMINMAXINFO)
+            return IntPtr.Zero;
+
+        try
+        {
+            IntPtr monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+            if (monitor == IntPtr.Zero)
+                return IntPtr.Zero;
+
+            var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (!GetMonitorInfo(monitor, ref info))
+                return IntPtr.Zero;
+
+            uint dpi = GetDpiForWindow(hwnd);
+            int frameX = GetSystemMetricsForDpi(SM_CXSIZEFRAME, dpi)
+                + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+            int frameY = GetSystemMetricsForDpi(SM_CYSIZEFRAME, dpi)
+                + GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+
+            var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
+            mmi.ptMaxPosition.X = info.rcWork.Left - frameX;
+            mmi.ptMaxPosition.Y = info.rcWork.Top - frameY;
+            mmi.ptMaxSize.X = info.rcWork.Right - info.rcWork.Left + frameX * 2;
+            mmi.ptMaxSize.Y = info.rcWork.Bottom - info.rcWork.Top + frameY * 2;
+            Marshal.StructureToPtr(mmi, lParam, false);
+            handled = true;
+        }
+        catch
+        {
+            // 旧系统缺少 GetSystemMetricsForDpi 时保持系统默认最大化
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        if (_previewMode)
+            ApplyPreviewFrame();
+        PostWindowState();
+    }
+
+    private void PostWindowState()
+    {
+        _bridge?.PostEvent("window.stateChanged", new
+        {
+            state = WindowState switch
+            {
+                WindowState.Minimized => "minimized",
+                WindowState.Maximized => "maximized",
+                _ => "normal",
+            },
+            maximized = WindowState == WindowState.Maximized,
+        });
     }
 
     /// <summary>初始化 WebView2、映射 SPA 资源并导航。可重复调用。</summary>
@@ -255,6 +443,14 @@ public partial class WebShellWindow : Window
             return;
 
         string normalized = route.StartsWith('/') ? route : "/" + route;
+
+        // 主 WebView 正在外部翻译站时 SPA 已被卸载，改成整页导航回应用。
+        if (_translatorMode)
+        {
+            ReturnToApp(normalized);
+            return;
+        }
+
         _pendingRoute = normalized;
 
         if (_bridge?.IsReady == true)
@@ -384,13 +580,22 @@ public partial class WebShellWindow : Window
         core.DownloadStarting += (_, e) => e.Cancel = true;
     }
 
-    private static void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
+    private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs e)
     {
         if (string.IsNullOrWhiteSpace(e.Uri)
             || string.Equals(e.Uri, "about:blank", StringComparison.OrdinalIgnoreCase))
             return;
 
         if (IsAppUri(e.Uri))
+        {
+            // 回到应用页面即退出翻译模式，SPA 重新接管整页。
+            _translatorMode = false;
+            _pendingTranslatorText = null;
+            return;
+        }
+
+        // 翻译模式允许在站点内继续跳转（登录、语言切换等），其余外链仍交给默认浏览器。
+        if (_translatorMode && IsHttpUri(e.Uri))
             return;
 
         e.Cancel = true;
@@ -399,7 +604,40 @@ public partial class WebShellWindow : Window
 
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
     {
-        if (e.IsSuccess || _lastFailure is not null)
+        if (_translatorMode && !IsAppUri(_browser.CoreWebView2?.Source ?? ""))
+        {
+            if (e.IsSuccess)
+            {
+                _ = OnTranslatorPageLoadedAsync();
+            }
+            else if (e.WebErrorStatus is not (
+                CoreWebView2WebErrorStatus.ConnectionAborted
+                or CoreWebView2WebErrorStatus.OperationCanceled))
+            {
+                // 翻译站打不开时回到主界面，避免停在无法返回的错误页。
+                ReturnToApp("/");
+            }
+            return;
+        }
+
+        if (e.IsSuccess)
+        {
+            // 导航成功时清掉上一次失败面板，翻译站长跳转 / 刷新后界面能正常恢复。
+            if (_lastFailure is not null)
+            {
+                _lastFailure = null;
+                FailurePanel.Visibility = Visibility.Collapsed;
+                BrowserHost.Visibility = Visibility.Visible;
+                _browser.Visibility = Visibility.Visible;
+            }
+            return;
+        }
+
+        // 被新导航顶替时 Chromium 会报 ConnectionAborted / OperationCanceled，属于正常现象。
+        if (e.WebErrorStatus is CoreWebView2WebErrorStatus.ConnectionAborted
+            or CoreWebView2WebErrorStatus.OperationCanceled)
+            return;
+        if (_lastFailure is not null)
             return;
         ShowFailure("Vue 界面加载失败", $"WebErrorStatus: {e.WebErrorStatus}");
     }
@@ -527,6 +765,10 @@ public partial class WebShellWindow : Window
             && uri.StartsWith(devUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
     }
 
+    private static bool IsHttpUri(string uri) =>
+        uri.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        || uri.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
+
     private static void TryOpenExternal(string? uri)
     {
         if (!Uri.TryCreate(uri, UriKind.Absolute, out Uri? target))
@@ -606,4 +848,91 @@ public partial class WebShellWindow : Window
             // 默认浏览器打不开时忽略
         }
     }
+
+    private const int GWL_STYLE = -16;
+    private const int WS_CAPTION = 0x00C00000;
+    private const int SWP_NOSIZE = 0x0001;
+    private const int SWP_NOMOVE = 0x0002;
+    private const int SWP_NOZORDER = 0x0004;
+    private const int SWP_NOACTIVATE = 0x0010;
+    private const int SWP_FRAMECHANGED = 0x0020;
+    private const int WM_NCLBUTTONDOWN = 0x00A1;
+    private const int WM_GETMINMAXINFO = 0x0024;
+    private const int HTCAPTION = 2;
+    private const uint MONITOR_DEFAULTTONEAREST = 2;
+    private const int SM_CXSIZEFRAME = 32;
+    private const int SM_CYSIZEFRAME = 33;
+    private const int SM_CXPADDEDBORDER = 92;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct POINT
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MONITORINFO
+    {
+        public int cbSize;
+        public RECT rcMonitor;
+        public RECT rcWork;
+        public uint dwFlags;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MINMAXINFO
+    {
+        public POINT ptReserved;
+        public POINT ptMaxSize;
+        public POINT ptMaxPosition;
+        public POINT ptMinTrackSize;
+        public POINT ptMaxTrackSize;
+    }
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    private static extern int GetWindowLong(IntPtr hWnd, int nIndex);
+
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongW")]
+    private static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(
+        IntPtr hWnd,
+        IntPtr hWndInsertAfter,
+        int x,
+        int y,
+        int cx,
+        int cy,
+        uint uFlags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool ReleaseCapture();
+
+    [DllImport("user32.dll", EntryPoint = "SendMessageW")]
+    private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint dwFlags);
+
+    [DllImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern int GetSystemMetricsForDpi(int nIndex, uint dpi);
 }
