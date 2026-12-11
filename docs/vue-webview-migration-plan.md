@@ -717,5 +717,16 @@ P3 完成监控、开发环境与熔岩环境；P4 完成剪贴板路由。至�
 
 - 默认入口已切到 Vue 单页壳；`--legacy-shell` / `DEVENV_SHELL=legacy` 回退旧 WPF 壳，`--webui` / `web` 仍可显式强制。
 - WebView2 缺失时，`WebShellWindow` 的原生错误面板提供「安装 WebView2」按钮；NSIS 安装器在 `.onInit` 检测 WebView2 Runtime，缺失时提示并打开下载页，安装继续。
-- Office 文档已改为 SPA 内的 `@vue-office` 组件，Markdown 渲染、文本 / Hex 编辑、图片缩放、文件夹历史与小窗模式也已补齐；旧 WPF 启动器、21 个工具视图 / ViewModel、旧设置 / 关于 / 剪贴板壳与旧预览视图暂未删除，仅作为 `--legacy-shell` 与不支持格式的回退。
-- 2.0.0 版本号与旧 UI 删除留到最终发版批次；当前 `--webui-full-check` 104 项 PASS，发布版自检通过。
+- Office 文档已改为 SPA 内的 `@vue-office` 组件，Markdown 渲染、文本 / Hex 编辑、图片缩放、文件夹历史与小窗模式也已补齐。
+- 2.0.0 版本号与旧 UI 删除在最终发版批次完成。
+
+---
+
+## 16. P6 完成（2026-12-11）
+
+- 删除旧 WPF 启动器（`ShortcutsWindow` / `ShortcutWindowHost` / `MainWindow`）、21 个工具视图与 ViewModel、`ToolWindowHost` / `ToolWindow`、旧设置 / 关于 / 剪贴板壳、`ViewFactory` 与对应探针。
+- `DevEnv/Windows` 只保留 `TranslatorWindow` 与提权用的 `HostsEditWindow`；`DevEnv/Views` 只保留 `HostsEditorView`；`DevEnv/ViewModels` 清空。
+- 工具目录抽到 `DevEnv/Infrastructure/ToolCatalog.cs`，bridge 的 `catalog.get` / `tool.open` / `RouteForStartPage` 不再依赖启动器 ViewModel。
+- `--legacy-shell` / `DEVENV_SHELL=legacy` 不再回退；旧探针参数只写“请使用 `--webui-full-check`”的报告后退出。
+- 保留旧 WPF 文件预览（`ShellPreviewWindow` + 预览视图 / 宿主池）只作为不支持格式的回退；`--sigxor-check` 继续覆盖原生浮层与预览回退。
+- 验证：`--webui-full-check` 104 项 PASS、`--webui-check` PASS、`--sigxor-check` 全部通过、`make test` 41/41、`make build` 0 警告。

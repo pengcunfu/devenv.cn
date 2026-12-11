@@ -17,7 +17,7 @@ public static class WebShellHost
     private static DispatcherTimer? _pendingOpenTimer;
     private static bool _enabled;
 
-    /// <summary>主界面是否已切到 Vue 壳。由 App 在解析 --webui / DEVENV_SHELL=web 后设置。</summary>
+    /// <summary>主界面是否已启用 Vue 壳。2.0 起由 App 启动时固定启用。</summary>
     public static bool IsEnabled => _enabled;
 
     public static WebShellWindow? Window => _window;
@@ -144,7 +144,7 @@ public static class WebShellHost
             || id.Equals("builtin", StringComparison.OrdinalIgnoreCase)
             || id.Equals("utility", StringComparison.OrdinalIgnoreCase))
             return "/";
-        if (ToolWindowHost.IsTool(id))
+        if (ToolCatalog.IsTool(id))
             return "/tools/" + id;
         return "/";
     }

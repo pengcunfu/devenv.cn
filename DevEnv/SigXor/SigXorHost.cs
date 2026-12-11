@@ -11,8 +11,6 @@ using DevEnv.Host.SigXor.Toolkit.Capture;
 using DevEnv.Host.SigXor.Toolkit.Voice;
 using DevEnv.Host.SigXor.ViewModels;
 using DevEnv.Host.SigXor.Views;
-using DevEnv.Host.Views;
-using HostWindows = DevEnv.Host.Windows;
 
 namespace DevEnv.Host.SigXor;
 
@@ -41,11 +39,6 @@ public sealed class SigXorHost : IDisposable
     private VoiceInputService? _voiceService;
     private ScreenshotService? _screenshotService;
 
-    private SigXorGeneralView? _generalView;
-    private HotkeysSettingsView? _hotkeysView;
-    private SigXorVoiceView? _voiceView;
-    private SigXorServiceView? _serviceView;
-    private ISettingsSections? _sections;
     private UpdateWindow? _updateWindow;
     private bool _disposed;
 
@@ -140,7 +133,6 @@ public sealed class SigXorHost : IDisposable
 
         _settings.Save();
         Services.PreviewTextZoom.Reset();
-        RefreshShortcutHint();
         _hotkeys?.Reinstall();
     }
 
@@ -244,10 +236,7 @@ public sealed class SigXorHost : IDisposable
     /// <summary>停止语音服务。</summary>
     public void StopVoiceService() => _voiceService?.StopService();
 
-    /// <summary>
-    /// 打开设置：内容已并入燧岚开发盒子的设置对话框，这里只负责跳转到对应页签。
-    /// </summary>
-    /// <param name="section">目标页签（常规 / 快捷键 / 语音与截屏 / 服务与模型）。</param>
+    /// <summary>打开设置：SPA 设置页对应页签。</summary>
     public void OpenSettings(SettingsSection section = SettingsSection.General)
     {
         if (!_dispatcher.CheckAccess())
@@ -256,50 +245,14 @@ public sealed class SigXorHost : IDisposable
             return;
         }
 
-        // 先确保分区内容已就绪，宿主取内容时才有东西可注入
-        EnsureSettingsSections();
-
-        int index = section switch
+        string tab = section switch
         {
-            SettingsSection.Hotkeys => HostWindows.SettingsDialogHost.HotkeysTabIndex,
-            SettingsSection.Voice => HostWindows.SettingsDialogHost.VoiceTabIndex,
-            SettingsSection.Service => HostWindows.SettingsDialogHost.ServiceTabIndex,
-            _ => HostWindows.SettingsDialogHost.GeneralTabIndex,
+            SettingsSection.Hotkeys => "hotkeys",
+            SettingsSection.Voice => "voice",
+            SettingsSection.Service => "service",
+            _ => "general",
         };
-        HostWindows.SettingsDialogHost.Open(index);
-    }
-
-    /// <summary>创建设置对话框需要的四个分区内容（供宿主注入）。</summary>
-    public ISettingsSections CreateSettingsSections()
-    {
-        if (!_dispatcher.CheckAccess())
-            return _dispatcher.Invoke(CreateSettingsSections);
-
-        EnsureSettingsSections();
-        return _sections!;
-    }
-
-    /// <summary>构建（并缓存）四个分区视图。</summary>
-    private void EnsureSettingsSections()
-    {
-        if (_sections is not null) return;
-
-        _generalView ??= new SigXorGeneralView(_settings);
-        _hotkeysView ??= new HotkeysSettingsView(_settings, OnShortcutsSaved);
-        _voiceView ??= new SigXorVoiceView(_settings);
-        _serviceView ??= new SigXorServiceView(_voiceService);
-
-        RefreshShortcutHint();
-
-        _sections = new SettingsSections(_generalView, _hotkeysView, _voiceView, _serviceView);
-    }
-
-    /// <summary>「快捷键」页保存后，刷新「服务与模型」页里的使用说明。</summary>
-    private void OnShortcutsSaved() => RefreshShortcutHint();
-
-    private void RefreshShortcutHint()
-    {
-        _serviceView?.SetShortcutHint(_hotkeysView?.ShortcutHint ?? _voiceView?.ShortcutHint);
+        DevEnv.Host.WebShell.WebShellHost.Open("/settings?tab=" + tab);
     }
 
     /// <summary>打开更新窗口（单实例复用，关闭后重建）。</summary>
@@ -362,7 +315,6 @@ public sealed class SigXorHost : IDisposable
         if (_disposed) return;
         _disposed = true;
 
-        try { _generalView = null; _voiceView = null; _serviceView = null; _sections = null; } catch { }
         try { _updateWindow?.Close(); } catch { }
         try { _hotkeyWatchdog?.Stop(); _hotkeyWatchdog = null; } catch { }
         try { _voiceService?.Dispose(); } catch { }

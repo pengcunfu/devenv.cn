@@ -3,7 +3,6 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:conv="clr-namespace:DevEnv.Host.Converters">
 
-    <conv:FilePathToImageConverter x:Key="PathToImage" />
     <conv:CountToVisibilityConverter x:Key="HasItems" />
     <conv:CountToVisibilityConverter x:Key="NoItems" Invert="True" />
     <conv:StringToVisibilityConverter x:Key="NonEmptyString" />

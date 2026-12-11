@@ -20,22 +20,12 @@ async function ping() {
   }
 }
 
-async function openLegacySettings() {
-  try {
-    const result = await rpc.invoke('legacy.openSettings')
-    if (!result.ok) ElMessage.warning(result.message)
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
-  }
+async function openSettings() {
+  await router.push('/settings')
 }
 
-async function openLegacyTool() {
-  try {
-    const result = await rpc.invoke('tool.open', { id: 'network' })
-    result.ok ? ElMessage.success(result.message || '已打开网络监控') : ElMessage.warning(result.message)
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
-  }
+async function openNetworkTool() {
+  await router.push('/tools/network')
 }
 
 async function openTranslator() {
@@ -94,8 +84,8 @@ async function openTranslator() {
           <el-button type="primary" @click="router.push('/settings')">打开 Vue 设置页</el-button>
           <el-button @click="router.push('/devenv')">开发环境</el-button>
           <el-button @click="router.push('/lava')">熔岩环境</el-button>
-          <el-button @click="openLegacySettings">打开旧设置窗口</el-button>
-          <el-button @click="openLegacyTool">打开旧网络监控窗</el-button>
+          <el-button @click="openSettings">打开设置</el-button>
+          <el-button @click="openNetworkTool">打开网络监控</el-button>
           <el-button @click="openTranslator">打开熔岩翻译</el-button>
           <el-button text @click="ping">测试 Bridge</el-button>
         </div>
@@ -111,10 +101,9 @@ async function openTranslator() {
           <li><code>settings.get</code><span>读取 data.json 常规设置</span></li>
           <li><code>settings.saveGeneral</code><span>保存托盘 / 自启 / 主题</span></li>
           <li><code>theme.set</code><span>立即切换深浅色</span></li>
-          <li><code>tool.open</code><span>未迁移工具先开旧工具窗</span></li>
+          <li><code>tool.open</code><span>按 id 切换到 SPA 工具路由</span></li>
           <li><code>system.run</code><span>运行系统工具</span></li>
           <li><code>translator.open</code><span>打开独立翻译 WebView</span></li>
-          <li><code>legacy.openSettings</code><span>新旧设置页对照</span></li>
         </ul>
       </el-card>
     </div>
@@ -123,8 +112,8 @@ async function openTranslator() {
       type="info"
       :closable="false"
       show-icon
-      title="P5 说明"
-      description="目前已完成单窗口、单 WebView2、Bridge、主题、设置四页签、21 个工具、开发环境、熔岩环境、剪贴板与文件预览。Office 文档预览暂回退旧窗，P6 再做旧界面清理与 2.0 发布。"
+      title="Vue 单页壳"
+      description="单窗口、单 WebView2、Bridge、主题、设置四页签、21 个工具、开发环境、熔岩环境、剪贴板与文件预览均已在 Vue 内完成；翻译窗为第二个独立 WebView，截图 / OCR / 取色 / 语音浮层保持原生。"
     />
   </section>
 </template>

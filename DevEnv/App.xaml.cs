@@ -15,7 +15,6 @@ using DevEnv.Host.Infrastructure;
 using DevEnv.Host.SigXor;
 using DevEnv.Host.SigXor.Diagnostics;
 using DevEnv.Host.Themes;
-using DevEnv.Host.Views;
 using DevEnv.Host.WebShell;
 using DevEnv.Host.Windows;
 using Forms = System.Windows.Forms;
@@ -37,10 +36,8 @@ public partial class App : System.Windows.Application
     private HwndSourceHook? _hotkeyHook;
     private ClipboardWatcher? _clipboardWatcher;
     private TranslatorWindow? _translatorWindow;
-    private ClipboardWindow? _clipboardWindow;
     private SigXorHost? _sigXor;
     private bool _exiting;
-    private bool _webUiMode;
 
     /// <summary>WebUI bridge 读取 SigXor 设置 / 语音服务状态用的模块入口。</summary>
     internal SigXorHost? SigXorModule => _sigXor;
@@ -100,56 +97,10 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        // 合并后的设置对话框探针：验证「常规」「快捷键」「语音与截屏」「服务与模型」四个页签
-        int settingsIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, SettingsDialogProbe.Argument, StringComparison.OrdinalIgnoreCase));
-        if (settingsIndex >= 0)
-        {
-            string report = settingsIndex + 1 < e.Args.Length ? e.Args[settingsIndex + 1] : "";
-            Shutdown(SettingsDialogProbe.Run(
-                string.IsNullOrWhiteSpace(report) ? [] : [report]));
-            return;
-        }
+        // 合并后的设置对话框探针已随旧 WPF 设置窗删除。
+        // Vue 壳的窗口 / 设置 / 工具页检查统一走 --webui-check / --webui-full-check。
 
-        // 启动器自检：菜单栏、内置工具网格与基本窗口交互能加载，没有数据绑定错误
-        int shortcutsIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, ShortcutLauncherProbe.Argument, StringComparison.OrdinalIgnoreCase));
-        if (shortcutsIndex >= 0)
-        {
-            string report = shortcutsIndex + 1 < e.Args.Length ? e.Args[shortcutsIndex + 1] : "";
-            Shutdown(ShortcutLauncherProbe.Run(string.IsNullOrWhiteSpace(report) ? [] : [report]));
-            return;
-        }
-
-        // 主窗口拆分自检：开发窗口与监控窗口各自加载、导航互不影响
-        int windowsIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, MainWindowProbe.Argument, StringComparison.OrdinalIgnoreCase));
-        if (windowsIndex >= 0)
-        {
-            string report = windowsIndex + 1 < e.Args.Length ? e.Args[windowsIndex + 1] : "";
-            Shutdown(MainWindowProbe.Run(string.IsNullOrWhiteSpace(report) ? [] : [report]));
-            return;
-        }
-
-        // 断网修复自检：只读检测 + 工具窗加载 + 自动诊断
-        int netRepairCheckIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, NetworkRepairProbe.Argument, StringComparison.OrdinalIgnoreCase));
-        if (netRepairCheckIndex >= 0)
-        {
-            string report = netRepairCheckIndex + 1 < e.Args.Length ? e.Args[netRepairCheckIndex + 1] : "";
-            Shutdown(NetworkRepairProbe.Run(string.IsNullOrWhiteSpace(report) ? [] : [report]));
-            return;
-        }
-
-        // ARP 防护自检：工具窗加载、ARP 表读取、页签切换与数据绑定
-        int arpCheckIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, ArpGuardProbe.Argument, StringComparison.OrdinalIgnoreCase));
-        if (arpCheckIndex >= 0)
-        {
-            string report = arpCheckIndex + 1 < e.Args.Length ? e.Args[arpCheckIndex + 1] : "";
-            Shutdown(ArpGuardProbe.Run(string.IsNullOrWhiteSpace(report) ? [] : [report]));
-            return;
-        }
+        // 断网修复与 ARP 防护的原生工具窗已迁移到 SPA，功能检查统一由 --webui-full-check 覆盖。
 
         // Vue 单页壳自检：窗口 / Bridge / 菜单 / 设置 / 主题 / RPC 往返
         int webUiCheckIndex = Array.FindIndex(e.Args, a =>
@@ -168,6 +119,32 @@ public partial class App : System.Windows.Application
         {
             string report = webUiFullCheckIndex + 1 < e.Args.Length ? e.Args[webUiFullCheckIndex + 1] : "";
             RunWebShellFullProbeAsync(report);
+            return;
+        }
+
+        // 旧 WPF 界面探针已随界面删除；保留参数兼容，避免旧脚本误启动主界面。
+        string[] retiredProbes =
+        [
+            "--shortcuts-check", "--windows-check", "--settings-check",
+            "--network-repair-check", "--arp-guard-check",
+        ];
+        int retiredIndex = Array.FindIndex(
+            e.Args, a => retiredProbes.Contains(a, StringComparer.OrdinalIgnoreCase));
+        if (retiredIndex >= 0)
+        {
+            string report = retiredIndex + 1 < e.Args.Length ? e.Args[retiredIndex + 1] : "";
+            if (!string.IsNullOrWhiteSpace(report) && !report.StartsWith("--", StringComparison.Ordinal))
+            {
+                try
+                {
+                    File.WriteAllText(report, "该探针已随旧 WPF 界面删除，请使用 --webui-full-check。");
+                }
+                catch
+                {
+                    // 报告写不出去时仍正常退出
+                }
+            }
+            Shutdown(0);
             return;
         }
 
@@ -249,24 +226,9 @@ public partial class App : System.Windows.Application
         WireHostCallbacks();
         StartupTrace.Mark("theme + host callbacks");
 
-        // 默认使用 Vue 单页壳；--legacy-shell / DEVENV_SHELL=legacy 回退旧 WPF 壳。
-        // --webui / DEVENV_SHELL=web 仍保留为显式强制开关。
-        bool forceWeb = e.Args.Any(a => string.Equals(a, "--webui", StringComparison.OrdinalIgnoreCase))
-            || string.Equals(
-                Environment.GetEnvironmentVariable("DEVENV_SHELL"),
-                "web",
-                StringComparison.OrdinalIgnoreCase);
-        bool legacyShell = e.Args.Any(a => string.Equals(a, "--legacy-shell", StringComparison.OrdinalIgnoreCase))
-            || string.Equals(
-                Environment.GetEnvironmentVariable("DEVENV_SHELL"),
-                "legacy",
-                StringComparison.OrdinalIgnoreCase);
-        _webUiMode = forceWeb || !legacyShell;
-        if (_webUiMode)
-        {
-            WebShellHost.Enable();
-            StartupTrace.Mark("webui mode");
-        }
+        // 2.0 起只有 Vue 单页壳：--legacy-shell / DEVENV_SHELL=legacy 不再回退。
+        WebShellHost.Enable();
+        StartupTrace.Mark("webui mode");
 
         // ARP 防护：按设置开启后台监控（只读 ARP 表；写静态条目需要提权）
         CoreServices.ArpGuard.StartIfAutoStart();
@@ -296,9 +258,6 @@ public partial class App : System.Windows.Application
         _sigXor.Initialize();
         StartupTrace.Mark("SigXor.Initialize");
 
-        // 设置对话框的分区内容由 SigXor 模块提供
-        SettingsDialogHost.Sections = _sigXor?.CreateSettingsSections();
-
         _tray.FilePreviewRequested += () => Dispatcher.InvokeAsync(() => ShowFilePreviewDialog());
         _tray.ScreenshotRequested += () => Dispatcher.InvokeAsync(() => _sigXor?.StartCapture());
 
@@ -320,61 +279,10 @@ public partial class App : System.Windows.Application
         // 之后托盘 / Ctrl+Alt+D 唤起时只是把窗口摆出来，不再临时创建、不会闪。
         // 放到 ApplicationIdle 是为了不拖慢启动本身。预热完成后直接显示主界面。
         Dispatcher.BeginInvoke(
-            new Action(() =>
-            {
-                if (_webUiMode)
-                    _ = PrewarmAndOpenWebShellAsync(startPage);
-                else
-                    _ = PrewarmAndOpenAsync(startPage);
-            }),
+            new Action(() => _ = PrewarmAndOpenWebShellAsync(startPage)),
             System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
-        // 旧壳调试路由：webui 模式由 PrewarmAndOpenWebShellAsync 自己处理 startPage。
-        if (!_webUiMode && !string.IsNullOrWhiteSpace(startPage))
-        {
-            var pageId = startPage.Trim();
-            Dispatcher.BeginInvoke(
-                new Action(() => OpenFeatureOrLauncher(pageId)),
-                System.Windows.Threading.DispatcherPriority.Background);
-        }
-
-        if (!_webUiMode)
-            CompleteStartupForUpdate();
         StartupTrace.Mark("startup complete");
-    }
-
-    /// <summary>
-    /// 启动器预热 / 首次显示。等首次数据装载完成后再预热，菜单在第一帧就是完整的；
-    /// 数据失败或超时也照常显示，不能因为后台数据慢而让主界面不出现。
-    /// </summary>
-    private async Task PrewarmAndOpenAsync(string? startPage)
-    {
-        StartupTrace.Mark("prewarm begin");
-        try
-        {
-            await ShortcutWindowHost.PrewarmAsync();
-        }
-        catch (Exception ex)
-        {
-            StartupTrace.Mark("prewarm failed: " + ex.GetType().Name);
-        }
-
-        StartupTrace.Mark("prewarm end");
-        try
-        {
-            if (ShortcutWindowHost.Window is { } launcher)
-                MainWindow = launcher;
-
-            if (string.IsNullOrWhiteSpace(startPage))
-                ShortcutWindowHost.Open();
-            StartupTrace.Mark("launcher open requested");
-            StartupTrace.MarkDelayed("stable +2s", TimeSpan.FromSeconds(2));
-            StartupTrace.MarkDelayed("stable +6s", TimeSpan.FromSeconds(6));
-        }
-        catch (Exception ex)
-        {
-            WriteCrashLog(ex, "PrewarmAndOpen");
-        }
     }
 
     /// <summary>
@@ -465,10 +373,17 @@ public partial class App : System.Windows.Application
         }
     }
 
-    /// <summary>打开设置对话框的指定页签（菜单 / 托盘 / 系统工具入口共用）。</summary>
+    /// <summary>打开设置对话框的指定页签（核心层提示 / 托盘 / 系统工具入口共用）。</summary>
     private void OpenSigXorSettingsTab(SettingsSection section)
     {
-        _sigXor?.OpenSettings(section);
+        string tab = section switch
+        {
+            SettingsSection.Hotkeys => "hotkeys",
+            SettingsSection.Voice => "voice",
+            SettingsSection.Service => "service",
+            _ => "general",
+        };
+        WebShellHost.Open("/settings?tab=" + tab);
     }
 
     /// <summary>托盘「文件快速预览…」：选择文件后弹出预览浮窗。</summary>
@@ -647,19 +562,10 @@ public partial class App : System.Windows.Application
     }
 
     /// <summary>托盘「显示主窗口」/ 单击托盘 / Ctrl+Alt+D / 二次启动：打开产品主窗口。</summary>
-    private void ShowMainWindow()
-    {
-        if (_webUiMode)
-        {
-            WebShellHost.Open();
-            return;
-        }
-
-        ShortcutWindowHost.Open();
-    }
+    private void ShowMainWindow() => WebShellHost.Open();
 
     /// <summary>
-    /// 按 id 打开功能工具窗或启动器页签。
+    /// 按 id 打开 SPA 路由。
     /// <c>DEVENV_START_PAGE</c> 与 <see cref="HostCallbacks.OnActivateTab"/> 共用。
     /// </summary>
     private void OpenFeatureOrLauncher(string? pageId)
@@ -667,46 +573,7 @@ public partial class App : System.Windows.Application
         if (string.IsNullOrWhiteSpace(pageId))
             return;
 
-        var id = pageId.Trim().TrimStart('/');
-
-        // Vue 壳：所有页面 id 都映射到 SPA 路由；未迁移工具由占位页提供“旧窗口打开”回退。
-        if (_webUiMode)
-        {
-            WebShellHost.Open(WebShellHost.RouteForStartPage(id));
-            return;
-        }
-
-        // 开发环境与熔岩环境已并入主窗口内容区：路由直接显示主窗口并切到对应工作区
-        if (string.Equals(id, "devenv", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(id, "lava", StringComparison.OrdinalIgnoreCase))
-        {
-            ShortcutWindowHost.Open(id);
-            return;
-        }
-
-        if (ViewFactory.IsLauncherPage(id))
-        {
-            ShortcutWindowHost.Open(id);
-            return;
-        }
-
-        if (ToolWindowHost.IsTool(id))
-        {
-            ToolWindowHost.Open(id);
-            return;
-        }
-    }
-
-    /// <summary>关闭遗留 MainWindow → 进托盘而不是退出；返回 true 表示已隐藏。</summary>
-    internal bool TryHideToTray(MainWindow window)
-    {
-        if (_exiting)
-            return false;
-        window.Hide();
-        window.ShowInTaskbar = false;
-        if (_tray is not null && !_tray.Visible)
-            _tray.Visible = true;
-        return true;
+        WebShellHost.Open(WebShellHost.RouteForStartPage(pageId));
     }
 
     private void ExitApp()
@@ -736,17 +603,10 @@ public partial class App : System.Windows.Application
             try { _hotkeySource?.Dispose(); } catch { /* 已在退出路径 */ }
             _hotkeySource = null;
 
-            ToolWindowHost.CloseAll();
             WebShellHost.Close();
-            ShortcutWindowHost.Close();
-            AboutHelpDialogHost.Close();
-            SettingsDialogHost.Close();
             _translatorWindow?.PrepareForExit();
-            _clipboardWindow?.PrepareForExit();
             try { _translatorWindow?.Close(); } catch { /* 已在退出路径 */ }
-            try { _clipboardWindow?.Close(); } catch { /* 已在退出路径 */ }
-            try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }
-        }
+            try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }        }
         catch (Exception ex)
         {
             WriteCrashLog(ex, "ExitApp");
@@ -882,26 +742,11 @@ public partial class App : System.Windows.Application
         }));
     }
 
-    /// <summary>唤起 / 隐藏剪贴板窗（纯 WPF）。</summary>
+    /// <summary>唤起剪贴板页（SPA 路由）。</summary>
     internal void ShowClipboardWindow(bool visible)
     {
-        if (_webUiMode && visible)
-        {
+        if (visible)
             WebShellHost.Open("/clipboard");
-            return;
-        }
-
-        Dispatcher.BeginInvoke(new Action(() =>
-        {
-            _clipboardWindow ??= CreateClipboardWindow();
-            if (visible)
-            {
-                AttachOwnerIfMainVisible(_clipboardWindow);
-                _clipboardWindow.ShowAndActivate();
-            }
-            else
-                _clipboardWindow.Hide();
-        }));
     }
 
     private void AttachOwnerIfMainVisible(Window window)
@@ -925,14 +770,6 @@ public partial class App : System.Windows.Application
             var env = await WebView.WebView2EnvironmentFactory.GetSharedAsync();
             window.AttachEnvironment(env);
         });
-        return window;
-    }
-
-    private ClipboardWindow CreateClipboardWindow()
-    {
-        var window = new ClipboardWindow();
-        if (MainWindow is { IsVisible: true } owner)
-            window.Owner = owner;
         return window;
     }
 
@@ -1010,16 +847,10 @@ public partial class App : System.Windows.Application
         };
         HostCallbacks.OnActivateTab += tab => Dispatcher.BeginInvoke(new Action(() =>
         {
-            // 系统工具目录里的内置工具（tools/json 等）与功能页（services 等）都开独立窗口
             var tool = tab?.StartsWith("tools/", StringComparison.OrdinalIgnoreCase) == true
                 ? tab["tools/".Length..]
                 : tab;
-            if (!string.IsNullOrWhiteSpace(tool) && ToolWindowHost.IsTool(tool))
-            {
-                ToolWindowHost.Open(tool);
-                return;
-            }
-            OpenFeatureOrLauncher(tab);
+            OpenFeatureOrLauncher(tool);
         }));
         HostCallbacks.OnShowTranslator += request => Dispatcher.BeginInvoke(new Action(() => ShowTranslatorWindow(request)));
         HostCallbacks.OnShowClipboard += visible => Dispatcher.BeginInvoke(new Action(() => ShowClipboardWindow(visible)));
@@ -1027,7 +858,8 @@ public partial class App : System.Windows.Application
         // 兼容旧回调：开发环境与熔岩环境已并入主窗口，监控仍打开对应独立工具
         HostCallbacks.OnShowDevelopmentWindow += () =>
             Dispatcher.BeginInvoke(new Action(() => OpenFeatureOrLauncher("devenv")));
-        HostCallbacks.OnShowMonitorWindow += () => Dispatcher.BeginInvoke(new Action(() => ToolWindowHost.Open("network")));
+        HostCallbacks.OnShowMonitorWindow += () =>
+            Dispatcher.BeginInvoke(new Action(() => OpenFeatureOrLauncher("network")));
 
         // SigXor 模块接线：核心层与工具目录通过 HostCallbacks 触发模块能力
         HostCallbacks.OnOpenFilePreview += () => Dispatcher.BeginInvoke(new Action(ShowFilePreviewDialog));

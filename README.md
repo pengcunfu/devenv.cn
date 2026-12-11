@@ -35,7 +35,9 @@ npm run deploy    # 构建并部署到 Cloudflare Pages（首次会浏览器登�
 
 ## 技术栈
 
-- .NET 10 · WPF 界面（仅熔岩翻译窗内嵌 WebView2）
+- .NET 10 · WPF 薄宿主
+- Vue 3 + Vite + TypeScript + Pinia + Element Plus，运行在单个 WebView2
+- 熔岩翻译窗是第二个独立 WebView2；截图 / OCR / 取色 / 语音浮层保持原生
 - Windows 10+（x64）
 
 ## 从源码运行
@@ -49,12 +51,12 @@ make run                  # 编译并以 Debug 运行主程序（启动前先关
 make test                 # 服务层单元测试（DevEnv.Tests，Release）
 ```
 
-界面是原生 WPF，构建与运行都不需要 Node.js。
+界面是 Vue 单页壳，`make build` 会先构建 `webui/`，需要 Node.js 20+ 与 npm；构建完成后 `webui/dist` 嵌入 exe。
 
 ## 发版（维护者）
 
 1. 更新 `VERSION`、`DevEnv/DevEnv.csproj`、`CHANGELOG.md`
-2. `git tag v1.3.1 && git push origin v1.3.1`
+2. `git tag v2.0.0 && git push origin v2.0.0`
 3. GitHub Actions 自动构建便携包、安装程序、组件包与更新清单并创建 Release
 
 详见 [版本发布](https://devenv.cn/guide/releases)。

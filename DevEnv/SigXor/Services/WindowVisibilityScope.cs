@@ -1,6 +1,5 @@
 using System.Windows;
 using DevEnv.Host.SigXor.Views;
-using HostWindows = DevEnv.Host.Windows;
 
 namespace DevEnv.Host.SigXor.Services;
 
@@ -16,9 +15,9 @@ public sealed class WindowVisibilityScope : IDisposable
         foreach (Window window in Application.Current.Windows)
         {
             if (!window.IsVisible) continue;
-            // 设置窗口已并入宿主设置对话框（DevEnv.Host.Windows.SettingsWindow），
-            // 截图前同样要隐藏，否则会被截进画面。
-            if (window is not (HostWindows.SettingsWindow or ShellPreviewWindow or UpdateWindow))
+            // 截图前隐藏会挡住画面的模块窗口；宿主设置与工具页已在主 WebView 内，
+            // 不再有独立设置窗需要处理。
+            if (window is not (ShellPreviewWindow or UpdateWindow))
                 continue;
 
             try

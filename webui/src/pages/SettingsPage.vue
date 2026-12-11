@@ -6,7 +6,6 @@ import GeneralTab from '@/components/settings/GeneralTab.vue'
 import HotkeysTab from '@/components/settings/HotkeysTab.vue'
 import VoiceTab from '@/components/settings/VoiceTab.vue'
 import ServiceTab from '@/components/settings/ServiceTab.vue'
-import { rpc } from '@/bridge/rpc'
 import { useSettingsStore } from '@/stores/settings'
 import { useSigXorSettingsStore } from '@/stores/sigxorSettings'
 
@@ -51,15 +50,6 @@ async function saveAll() {
     saving.value = false
   }
 }
-
-async function openLegacySettings() {
-  try {
-    const result = await rpc.invoke('legacy.openSettings')
-    if (!result.ok) ElMessage.warning(result.message)
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
-  }
-}
 </script>
 
 <template>
@@ -70,7 +60,6 @@ async function openLegacySettings() {
         <p>常规、快捷键、语音与截屏、服务与模型。所有改动保存后立即生效。</p>
       </div>
       <div class="page-actions">
-        <el-button @click="openLegacySettings">打开旧设置窗口</el-button>
         <el-button
           type="primary"
           :loading="saving"

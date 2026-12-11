@@ -1,27 +1,28 @@
-# Vue 壳功能对账（P0–P5 已落地）
+# Vue 壳功能对账（P0–P6 已落地）
 
 > 每迁移一个功能就更新一行：旧实现 → 新路由 → Bridge 方法 → 状态。
 > 状态：`P0 壳`（仅路由/占位）、`P1`…`P6`、`已迁移`、`保留原生`。
+> P6 已删除旧 WPF 启动器、工具视图 / ViewModel、设置 / 关于 / 剪贴板壳与旧探针；`DevEnv/Windows` 只剩翻译窗与提权 Hosts 编辑器，`DevEnv/Views` 只剩 `HostsEditorView`。
 
 ## 外壳与基础设施
 
 | 功能 | 旧实现 | 新实现 | 状态 |
 |------|--------|--------|------|
-| 主窗口 / 标题栏 | `ShortcutsWindow` | `WebShellWindow` + 单 WebView2 | P0 壳 |
-| 顶部菜单栏 | `ShortcutsWindow` 菜单 | `MenuBar.vue` + `catalog.get` | P0 壳 |
-| 工作区工具栏 | `ShortcutsWindow` 工具栏 | `WorkspaceToolbar.vue` | P0 占位 |
-| 状态栏 | `ShortcutsWindow` 底栏 | `StatusBar.vue` | P0 壳 |
-| 设置（四页签） | `SettingsWindow` | `SettingsPage.vue` + General/Hotkeys/Voice/Service | P1 已迁移 |
-| SigXor 设置 / 服务与模型 | 旧设置四页签 | `sigxor.settings.*` / `sigxor.service.*` / `sigxor.component.*` / `sigxor.model.*` | P1 已迁移 |
-| 关于与帮助 | `AboutHelpWindow` | `AboutPage.vue` + `update.check` | P1 已迁移 |
-| Toast / 确认 / 输入 | 原生对话框 | Element Plus `ElMessage` / `ElMessageBox` | P1 已迁移 |
+| 主窗口 / 标题栏 | `ShortcutsWindow`（已删除） | `WebShellWindow` + 单 WebView2 | P6 已迁移 |
+| 顶部菜单栏 | `ShortcutsWindow` 菜单（已删除） | `MenuBar.vue` + `catalog.get` | P6 已迁移 |
+| 工作区工具栏 | `ShortcutsWindow` 工具栏（已删除） | `WorkspaceToolbar.vue` | P3 已迁移 |
+| 状态栏 | `ShortcutsWindow` 底栏（已删除） | `StatusBar.vue` | P6 已迁移 |
+| 设置（四页签） | `SettingsWindow`（已删除） | `SettingsPage.vue` + General/Hotkeys/Voice/Service | P6 已迁移 |
+| SigXor 设置 / 服务与模型 | 旧设置四页签（已删除） | `sigxor.settings.*` / `sigxor.service.*` / `sigxor.component.*` / `sigxor.model.*` | P6 已迁移 |
+| 关于与帮助 | `AboutHelpWindow`（已删除） | `AboutPage.vue` + `update.check` | P6 已迁移 |
+| Toast / 确认 / 输入 | 原生对话框（已删除） | Element Plus `ElMessage` / `ElMessageBox` | P6 已迁移 |
 | 全局热键 | `GlobalHotkeys` | 原生保留 | 保留原生 |
 | 托盘 | `TrayIconHost` | 原生保留 | 保留原生 |
 | 单实例 / 二次启动 | `SingleInstance` | 原生保留 | 保留原生 |
-| Win 键收起 | `WinKeyDismissHook` | 原生保留，WebShell 已接 | P0 壳 |
-| 快捷键录制 | `HotkeyRecorderBox` | `HotkeyCaptureService` 宿主钩子 + `HotkeyInput.vue` | P1 已迁移 |
-| 更新器 | `UpdateService` | 原生保留；`.update_ok` 等 SPA ready；关于页可检查更新 | P1 已迁移 |
-| 文件对话框 | `HostCallbacks.Pick*` | 原生保留，经 bridge | P0 壳 |
+| Win 键收起 | `WinKeyDismissHook` | 原生保留，WebShell 已接 | P6 已迁移 |
+| 快捷键录制 | `HotkeyRecorderBox`（已删除） | `HotkeyCaptureService` 宿主钩子 + `HotkeyInput.vue` | P6 已迁移 |
+| 更新器 | `UpdateService` | 原生保留；`.update_ok` 等 SPA ready；关于页可检查更新 | P6 已迁移 |
+| 文件对话框 | `HostCallbacks.Pick*` | 原生保留，经 bridge | 保留原生 |
 | 开机自启 | `AutostartHelper` | 原生保留 | 保留原生 |
 
 ## 工作区
@@ -61,9 +62,9 @@
 
 | 功能 | 旧实现 | 新实现 | 状态 |
 |------|--------|--------|------|
-| 熔岩翻译 | `TranslatorWindow`（WebView2） | 保留独立 WebView2；SPA 入口 | P4 保留 |
-| 熔岩剪贴板 | `ClipboardWindow` | `#/clipboard` | P4 已迁移 |
-| 文件快速预览 | `ShellPreviewWindow` | `#/preview` | P5 |
+| 熔岩翻译 | `TranslatorWindow`（WebView2） | 保留独立 WebView2；SPA 入口 | 保留原生 |
+| 熔岩剪贴板 | `ClipboardWindow`（已删除） | `#/clipboard` | P6 已迁移 |
+| 文件快速预览 | `ShellPreviewWindow`（仅不支持格式回退） | `#/preview` | P5 已迁移 |
 | 截图 / OCR / 取色 | SigXor 原生浮层 | 保留原生 | 保留原生 |
 | 语音输入 | 原生浮层 + 模型 | 保留原生；设置进 SPA | 保留原生 |
 | WxMedia 四件套 | `BundledTools` | 外部 exe | 保留原样 |

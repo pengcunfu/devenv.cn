@@ -450,7 +450,6 @@ export interface Api {
   'translator.open': { params: { text?: string }; result: OperationResult }
   'clipboard.open': { params: void; result: OperationResult }
   'window.hide': { params: void; result: OperationResult }
-  'legacy.openSettings': { params: void; result: OperationResult }
   'hotkeys.beginCapture': { params: void; result: OperationResult }
   'hotkeys.cancelCapture': { params: void; result: OperationResult }
   'sigxor.settings.get': { params: void; result: SigXorSettings }

@@ -33,8 +33,6 @@ using DevEnv.Host.SigXor.Toolkit.Models;
 using DevEnv.Host.SigXor.Toolkit.Ocr;
 using DevEnv.Host.SigXor.Toolkit.Voice;
 using DevEnv.Host.Themes;
-using DevEnv.Host.ViewModels;
-using DevEnv.Host.Windows;
 using Microsoft.Web.WebView2.Core;
 
 namespace DevEnv.Host.WebShell;
@@ -1299,8 +1297,12 @@ internal sealed class WebShellBridge : IDisposable
                 string id = GetString(parameters, "id") ?? "";
                 if (string.IsNullOrWhiteSpace(id))
                     return new OperationDto { Ok = false, Message = "缺少工具 id" };
-                OperationResult result = ToolWindowHost.Open(id);
-                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+                if (MigratedToolRoutes.TryGetValue(id, out string? route))
+                {
+                    _window.SetRoute(route);
+                    return new OperationDto { Ok = true, Message = "已切换到工具页面" };
+                }
+                return new OperationDto { Ok = false, Message = $"未知工具：{id}" };
             }
 
             case "system.run":
@@ -1329,14 +1331,7 @@ internal sealed class WebShellBridge : IDisposable
 
             case "clipboard.open":
             {
-                if (WebShellHost.IsEnabled)
-                {
-                    _window.SetRoute("/clipboard");
-                }
-                else if (Application.Current is App app)
-                {
-                    app.ShowClipboardWindow(true);
-                }
+                _window.SetRoute("/clipboard");
                 return new OperationDto { Ok = true, Message = "已打开熔岩剪贴板" };
             }
 
@@ -1344,13 +1339,6 @@ internal sealed class WebShellBridge : IDisposable
             {
                 _ = _window.Dispatcher.BeginInvoke(new Action(_window.Hide));
                 return new OperationDto { Ok = true, Message = "已隐藏主窗口" };
-            }
-
-            case "legacy.openSettings":
-            {
-                // ShowDialog 会阻塞 UI 线程；异步排入消息队列，避免 bridge 响应被模态框卡住
-                Application.Current?.Dispatcher.BeginInvoke(new Action(() => SettingsDialogHost.Open()));
-                return new OperationDto { Ok = true, Message = "已打开旧设置窗口" };
             }
 
             case "log.error":
@@ -1398,7 +1386,7 @@ internal sealed class WebShellBridge : IDisposable
 
     private static CatalogDto BuildCatalog()
     {
-        Dictionary<string, string> tools = ToolWindowHost.ToolCatalog
+        Dictionary<string, string> tools = ToolCatalog.Tools
             .ToDictionary(tool => tool.Id, tool => tool.Title, StringComparer.OrdinalIgnoreCase);
 
         return new CatalogDto
@@ -1406,8 +1394,8 @@ internal sealed class WebShellBridge : IDisposable
             Groups =
             [
                 BuildSystemGroup(),
-                BuildDefinitionGroup("builtin", "内置工具", ShortcutLauncherViewModel.BuiltinToolCatalog, tools),
-                BuildDefinitionGroup("utility", "实用工具", ShortcutLauncherViewModel.UtilityToolCatalog, tools),
+                BuildDefinitionGroup("builtin", "内置工具", ToolCatalog.BuiltinDefinitions, tools),
+                BuildDefinitionGroup("utility", "实用工具", ToolCatalog.UtilityDefinitions, tools),
             ],
             ToolCount = tools.Count,
             GeneratedAt = DateTimeOffset.Now.ToString("O"),

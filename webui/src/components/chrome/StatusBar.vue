@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
-import { rpc } from '@/bridge/rpc'
 import { useAppStore } from '@/stores/app'
 import { useCatalogStore } from '@/stores/catalog'
 
@@ -12,15 +11,6 @@ const route = useRoute()
 async function toggleTheme(value: string | number | boolean) {
   try {
     await app.setTheme(Boolean(value))
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
-  }
-}
-
-async function openLegacySettings() {
-  try {
-    const result = await rpc.invoke('legacy.openSettings')
-    if (!result.ok) ElMessage.warning(result.message)
   } catch (error) {
     ElMessage.error(error instanceof Error ? error.message : String(error))
   }
@@ -39,8 +29,6 @@ async function openLegacySettings() {
     </div>
 
     <div class="status-right">
-      <el-button size="small" text @click="openLegacySettings">旧设置窗口</el-button>
-      <span class="status-separator">·</span>
       <span>v{{ app.version }}</span>
       <span class="status-separator">·</span>
       <span data-testid="theme-toggle">

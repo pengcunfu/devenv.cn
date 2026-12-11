@@ -1,5 +1,7 @@
 # 功能实现清单（WPF 迁移对账）
 
+> 历史文档：记录 1.x 原生 WPF 界面的功能与控件盘点。2.0 起旧 WPF 启动器、工具视图 / ViewModel、设置 / 关于 / 剪贴板窗已删除，界面以 `webui/` 的 Vue 单页为准；本文件仅用于追溯迁移前的功能范围。
+
 对账基准：**迁移前的 `git HEAD` 版本**（WinForms + WebView2 + React + 本机 Minimal API，91 个 HTTP 接口 / 17 个 React 页面）对 **当前工作区版本**（原生 WPF）。
 
 - 生成时间：迁移完成后

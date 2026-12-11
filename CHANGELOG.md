@@ -17,6 +17,7 @@
 - 文件预览补齐编辑与浏览能力：文本 / Markdown 源码 / 小于 64 KB 的二进制可直接编辑，保存走 `AtomicFile` 并保留原编码与 BOM；Markdown 默认源码、按需 Markdig 渲染；图片支持滚轮缩放、拖动与适应窗口；文件夹支持后退 / 前进 / 上级；标题栏「小窗」保存几何后置顶缩到鼠标所在屏右上角，「还原」恢复
 - 修复 `files.local` 在没有 `Range` 请求头时调用 `GetHeader` 抛 `COMException`、导致文档与图片返回 404：改为容错读取，无 Range 时返回完整文件
 - 预览页按路由懒加载，Office 渲染库单独分包，避免把约 3.4 MB 的预览依赖放进主包
+- Vue 单页壳 P6：删除旧 WPF 启动器、21 个工具视图 / ViewModel、`ToolWindowHost`、设置 / 关于 / 剪贴板窗口与相关探针；工具目录抽到 `DevEnv/Infrastructure/ToolCatalog.cs`，主窗口、工具页、设置、关于、剪贴板与预览全部在单个 WebView2 内；`--legacy-shell` / `DEVENV_SHELL=legacy` 不再回退，旧探针参数只输出“请使用 `--webui-full-check`”后退出。保留翻译窗、提权 Hosts 编辑器、SigXor 原生浮层与旧预览回退（不支持格式）
 - 默认入口切到 Vue 单页壳：`--legacy-shell` / `DEVENV_SHELL=legacy` 回退旧 WPF 壳；WebView2 缺失时主窗口显示原生错误面板并提供安装入口，NSIS 安装器检测 WebView2 Runtime（缺失时提示下载，安装继续）
 
 ## [1.4.2] - 2026-12-11

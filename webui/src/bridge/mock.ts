@@ -628,9 +628,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'window.hide':
       return { ok: true, message: '已请求隐藏主窗口（浏览器模拟）' }
 
-    case 'legacy.openSettings':
-      return { ok: true, message: '已请求打开旧设置窗口（浏览器模拟）' }
-
     case 'log.error':
       console.error('[webui mock]', params.message, params.stack)
       return { ok: true }
