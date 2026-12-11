@@ -70,6 +70,11 @@ public static class ToolCatalog
         ("batch-rename", "批量重命名"),
         ("color", "颜色工具"),
         ("sysinfo", "系统信息"),
+        ("wifi-password", "WiFi 密码查看器"),
+        ("wx-image", "WxImage 图片查看器"),
+        ("wx-music", "WxMusic 音乐播放器"),
+        ("wx-video", "WxVideo 视频播放器"),
+        ("wx-note", "WxNote 记事本"),
     ];
 
     public static bool IsTool(string id) =>

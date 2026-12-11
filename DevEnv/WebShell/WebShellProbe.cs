@@ -316,6 +316,11 @@ public static class WebShellProbe
                     ("/lava", "lava-workspace"),
                     ("/tools/net-repair", "tool-net-repair"),
                     ("/tools/arp-guard", "tool-arp-guard"),
+                    ("/tools/wifi-password", "wifi-password-page"),
+                    ("/tools/wx-image", "wx-image-page"),
+                    ("/tools/wx-music", "wx-music-page"),
+                    ("/tools/wx-video", "wx-video-page"),
+                    ("/tools/wx-note", "wx-note-page"),
                     ("/clipboard", "clipboard-page"),
                 ];
                 foreach ((string route, string testId) in toolPages)
@@ -564,6 +569,50 @@ public static class WebShellProbe
                     }
                     Check("文本保存", File.ReadAllText(previewFile) == savedText);
 
+                    string noteFile = Path.Combine(
+                        Path.GetTempPath(),
+                        "devenv-note-probe-" + Guid.NewGuid().ToString("N") + ".txt");
+                    File.WriteAllText(noteFile, "note-probe");
+                    try
+                    {
+                        string noteScript = """
+                            window.__probeNote = null;
+                            (async () => {
+                              const read = await window.__devenvInvoke('text.read', { path: __PATH__ });
+                              const write = await window.__devenvInvoke('text.write', {
+                                path: __PATH__, text: 'note-saved', encoding: 'UTF-8', lineEnding: 'LF'
+                              });
+                              window.__probeNote = { read, write };
+                            })().catch(e => window.__probeNote = { error: String(e) });
+                            """.Replace("__PATH__", JsonSerializer.Serialize(noteFile));
+                        await window.ExecuteScriptAsync(noteScript);
+                        for (var attempt = 0; attempt < 20; attempt++)
+                        {
+                            await Task.Delay(100);
+                            string pending = Unwrap(await window.ExecuteScriptAsync(
+                                "JSON.stringify(window.__probeNote || null)"));
+                            if (pending != "null")
+                                break;
+                        }
+                        string noteJson = Unwrap(await window.ExecuteScriptAsync(
+                            "JSON.stringify(window.__probeNote || null)"));
+                        using (JsonDocument note = JsonDocument.Parse(noteJson))
+                        {
+                            JsonElement noteRoot = note.RootElement;
+                            bool noteOk = noteRoot.ValueKind == JsonValueKind.Object
+                                && noteRoot.TryGetProperty("read", out JsonElement readElement)
+                                && readElement.GetProperty("ok").GetBoolean()
+                                && noteRoot.TryGetProperty("write", out JsonElement writeElement)
+                                && writeElement.GetProperty("ok").GetBoolean()
+                                && File.ReadAllText(noteFile) == "note-saved";
+                            Check("WxNote 文本读写", noteOk, noteJson);
+                        }
+                    }
+                    finally
+                    {
+                        try { File.Delete(noteFile); } catch { /* ignore */ }
+                    }
+
                     string typeDir = Path.Combine(
                         Path.GetTempPath(),
                         "devenv-webui-preview-types-" + Guid.NewGuid().ToString("N"));
@@ -629,6 +678,36 @@ public static class WebShellProbe
                     }
                     Directory.CreateDirectory(typeFolder);
                     File.WriteAllText(Path.Combine(typeFolder, "child.txt"), "child");
+
+                    string fileListScript = """
+                        window.__probeFileList = null;
+                        window.__devenvInvoke('files.list', { path: __DIR__, kind: 'image' })
+                          .then(r => window.__probeFileList = r)
+                          .catch(e => window.__probeFileList = { ok: false, error: String(e) });
+                        """.Replace("__DIR__", JsonSerializer.Serialize(typeDir));
+                    await window.ExecuteScriptAsync(fileListScript);
+                    for (var attempt = 0; attempt < 20; attempt++)
+                    {
+                        await Task.Delay(100);
+                        string pending = Unwrap(await window.ExecuteScriptAsync(
+                            "JSON.stringify(window.__probeFileList || null)"));
+                        if (pending != "null")
+                            break;
+                    }
+                    string fileListJson = Unwrap(await window.ExecuteScriptAsync(
+                        "JSON.stringify(window.__probeFileList || null)"));
+                    using (JsonDocument fileList = JsonDocument.Parse(fileListJson))
+                    {
+                        JsonElement listRoot = fileList.RootElement;
+                        bool listOk = listRoot.ValueKind == JsonValueKind.Object
+                            && listRoot.GetProperty("ok").GetBoolean()
+                            && listRoot.TryGetProperty("entries", out JsonElement listEntries)
+                            && listEntries.ValueKind == JsonValueKind.Array
+                            && listEntries.EnumerateArray().Any(item =>
+                                item.GetProperty("name").GetString() == "a.png"
+                                && item.GetProperty("kind").GetString() == "Image");
+                        Check("WxImage 文件夹列表", listOk, fileListJson);
+                    }
 
                     var previewPaths = new Dictionary<string, string>
                     {

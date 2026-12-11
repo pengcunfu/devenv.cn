@@ -45,7 +45,7 @@ async function openTranslator() {
         <h1>Vue + Element Plus 已经接管主窗口</h1>
         <p>
           当前页面运行在单个 WebView2 中，通过进程内 WebMessage JSON-RPC 调用
-          <code>DevEnv.Core</code>。设置、21 个工具、开发环境、熔岩环境与剪贴板已经在这个窗口内路由切换。
+          <code>DevEnv.Core</code>。设置、26 个工具、开发环境、熔岩环境与剪贴板已经在这个窗口内路由切换。
         </p>
       </div>
       <el-tag :type="app.ready ? 'success' : 'warning'" effect="dark" size="large">
@@ -113,7 +113,7 @@ async function openTranslator() {
       :closable="false"
       show-icon
       title="Vue 单页壳"
-      description="单窗口、单 WebView2、Bridge、主题、设置四页签、21 个工具、开发环境、熔岩环境、剪贴板、文件预览与熔岩翻译均已在 Vue 内完成；截图 / OCR / 取色 / 语音浮层保持原生。"
+      description="单窗口、单 WebView2、Bridge、主题、设置四页签、26 个工具、开发环境、熔岩环境、剪贴板、文件预览与熔岩翻译均已在 Vue 内完成；截图 / OCR / 取色 / 语音浮层保持原生。"
     />
   </section>
 </template>

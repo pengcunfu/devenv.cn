@@ -7,10 +7,13 @@
 ## [Unreleased]
 
 ### Added
-- 文件预览标题栏增加「返回主页」按钮，退出预览后固定回到 SPA 首页，不再依赖浏览器历史栈
-- 熔岩翻译改用主 WebView2：删除独立 `TranslatorWindow` 与第二个 WebView2，`Alt+Space`、托盘与菜单直接导航到翻译站，页面右上角注入「返回主页 / 站点切换 / 填充剪贴板」浮动条；回到 `devenv.local` 后自动恢复 SPA，站点选择与剪贴板填充行为保持不变
+- WxMedia 四件套改为 C# + WebView：WxImage / WxMusic / WxVideo / WxNote 变成 `#/tools/wx-*` Vue 页面，分别提供图片缩放拖动旋转与文件夹浏览、音乐播放列表与 LRC 歌词、视频播放与全屏、文本编辑与编码/换行符读写；文件列表、文件 URL、媒体 URL、文本读写全部走 bridge，音视频通过 `files.local` 的 Range 响应交给 HTML5 播放器
+- WiFi 密码查看器改为 C# + WebView：新增 `DevEnv.Core/Wifi` 的 netsh 扫描（兼容中英文输出、控制台字节 UTF-8 / OEM / ANSI 解码、管理员权限识别）与 `#/tools/wifi-password` Vue 页面，支持搜索、显示/隐藏、复制与导出 UTF-8 BOM 文本
 
 ### Changed
+- 删除内嵌的五个 C++ exe、`DevEnv.Core/BundledTools`、`DevEnv/Resources/apps`、`scripts/build-bundled-tools.ps1`，以及迁移完成后不再使用的旧 C++ 工程目录 `WiFiPasswordViewer/` 与 `WxMedia/`；WxMedia / WiFi 不再作为独立进程启动，统一在主窗口的单个 WebView2 内打开
+- 文件预览标题栏增加「返回主页」按钮，退出预览后固定回到 SPA 首页，不再依赖浏览器历史栈
+- 熔岩翻译改用主 WebView2：删除独立 `TranslatorWindow` 与第二个 WebView2，`Alt+Space`、托盘与菜单直接导航到翻译站，页面右上角注入「返回主页 / 站点切换 / 填充剪贴板」浮动条；回到 `devenv.local` 后自动恢复 SPA，站点选择与剪贴板填充行为保持不变
 - 顶部「系统工具 / 内置工具 / 实用工具」菜单改为每行三列卡片布局，分类标题跨列，宽度与窗口自适应
 - 空格预览改为无边框窗口：进入 `#/preview` 时去掉 Windows 原生标题栏，改由 Vue 预览页标题栏提供最小化、最大化 / 还原、关闭按钮与拖动区；拖动经 bridge 走系统移动循环，保留贴边与最大化还原，退出预览时恢复原生标题栏、窗口几何与置顶状态。新增 `window.state` / `window.minimize` / `window.toggleMaximize` / `window.drag` 与 `window.stateChanged` 事件，`--webui-full-check` 增加“预览去掉原生标题栏”和“预览窗口按钮”两项断言
 

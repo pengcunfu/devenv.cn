@@ -1,8 +1,0 @@
-// Icon resource IDs must match resource.h and the FileAssociation format table.
-// Paths are relative to this .rc file.
-
-1 ICON "../../../assets/icons/note/wxnote.ico"
-2 ICON "../../../assets/icons/note/txt.ico"
-3 ICON "../../../assets/icons/note/log.ico"
-4 ICON "../../../assets/icons/note/ini.ico"
-5 ICON "../../../assets/icons/note/md.ico"

@@ -67,7 +67,8 @@
 | 文件快速预览 | `ShellPreviewWindow`（仅不支持格式回退） | `#/preview` | P5 已迁移 |
 | 截图 / OCR / 取色 | SigXor 原生浮层 | 保留原生 | 保留原生 |
 | 语音输入 | 原生浮层 + 模型 | 保留原生；设置进 SPA | 保留原生 |
-| WxMedia 四件套 | `BundledTools` | 外部 exe | 保留原样 |
+| WxMedia 四件套 | `BundledTools`（已删除） | `#/tools/wx-image` / `wx-music` / `wx-video` / `wx-note`，C# + WebView | 已迁移 |
+| WiFi 密码查看器 | 独立 C++ exe（已删除） | `#/tools/wifi-password`，C# netsh 扫描 + Vue 表格 | 已迁移 |
 
 ## 预览（13 类 + 文件夹）
 

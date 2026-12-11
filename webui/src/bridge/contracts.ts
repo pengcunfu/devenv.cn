@@ -659,6 +659,20 @@ export interface Api {
     params: void
     result: { ok: boolean; small: boolean }
   }
+  'wifi.scan': { params: void; result: WifiScanResult }
+  'files.list': { params: { path: string; kind?: string }; result: FileListResult }
+  'files.url': { params: { path: string }; result: { ok: boolean; url?: string | null; error?: string } }
+  'media.urls': { params: { paths: string[] }; result: { ok: boolean; items: MediaUrlItem[] } }
+  'text.encodings': { params: void; result: { encodings: string[] } }
+  'text.read': { params: { path: string }; result: NoteTextDocument }
+  'text.write': {
+    params: { path: string; text: string; encoding: string; lineEnding: string }
+    result: OperationResult
+  }
+  'files.writeText': {
+    params: { path: string; text: string; encoding: string; lineEnding: string }
+    result: OperationResult
+  }
   'window.state': { params: void; result: { state: string; maximized: boolean } }
   'window.minimize': { params: void; result: OperationResult }
   'window.toggleMaximize': { params: void; result: { ok: boolean; maximized: boolean } }
@@ -1189,6 +1203,59 @@ export interface PreviewEntry {
   modified: string
 }
 
+export interface WifiProfileInfo {
+  index: number
+  name: string
+  password: string
+  isCurrent: boolean
+  needsAdmin: boolean
+  isOpen: boolean
+}
+
+export interface WifiScanResult {
+  ok: boolean
+  error: string
+  elevated: boolean
+  profiles: WifiProfileInfo[]
+}
+
+export interface FileListEntry {
+  name: string
+  fullPath: string
+  size: number
+  sizeText: string
+  modified: string
+  kind: string
+  kindText: string
+}
+
+export interface FileListResult {
+  ok: boolean
+  path?: string
+  directory?: string
+  skipped?: number
+  error?: string
+  entries: FileListEntry[]
+}
+
+export interface MediaUrlItem {
+  path: string
+  name: string
+  size: number
+  sizeText: string
+  url: string
+}
+
+export interface NoteTextDocument {
+  ok: boolean
+  error?: string | null
+  text: string
+  encoding: string
+  lineEnding: string
+  size: number
+  name: string
+  directory: string
+}
 export interface PreviewData {
   ok: boolean
   error?: string

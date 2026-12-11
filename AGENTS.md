@@ -14,7 +14,7 @@
 | `DevEnv.Tests/` | 单元测试工程（xunit 2.9 + Microsoft.NET.Test.Sdk）：只引用 `DevEnv.Core`，覆盖纯逻辑、序列化与文件/路径处理；`make test` 执行，CI 发版前也会跑一遍 |
 | `website/` | Vue 3 + Vite 官网与文档站（首页 + `guide/**/*.md` 文档 + `/downloads` 软件下载站，正文由 markdown-it 渲染；下载站数据在 `src/data/software.json`）→ Cloudflare Pages，主站项目 `devenv-docs`（https://devenv.cn/），旧文档镜像项目 `devbox-docs`（https://docs.devenv.cn/） |
 | `docs/` | 子项目说明文档（纯 Markdown，**不是**文档站，别往里放构建配置） |
-| `webui/` | Vue 3 + Vite + TypeScript + Pinia + Element Plus 单页：主窗口全部界面（菜单、工作区、21 个工具、设置、关于、剪贴板、文件预览），构建产物嵌入 exe |
+| `webui/` | Vue 3 + Vite + TypeScript + Pinia + Element Plus 单页：主窗口全部界面（菜单、工作区、26 个工具、设置、关于、剪贴板、文件预览），构建产物嵌入 exe |
 | `scripts/` | 发布与版本校验的 PowerShell 脚本 |
 
 **功能模块是 `DevEnv.Core` / `DevEnv` 工程内的子目录，不再有独立工程**。新功能按 `DevEnv.Core/<模块>/{Models,Services}` + `webui/src/tools/<模块>` 放置，命名空间与目录一致（`DevEnv.Core.<模块>.*` / `DevEnv.Host.*`）。不要为功能模块恢复独立 `Program.cs`、独立 `sln` 或独立入口；宿主入口统一是 `DevEnv/Program.cs`（只负责分发 `--updater` 助手模式后启动 WPF `App`）。
@@ -72,9 +72,9 @@
 ### Vue 单页壳（主窗口）
 
 - 入口：托盘单击、「显示主窗口」、二次启动或 `Ctrl+Alt+D` → `WebShellHost.Open()` → `DevEnv/WebShell/WebShellWindow.xaml(.cs)`。Windows 原生标题栏与边框，主界面是单个 WebView2 承载的 Vue SPA；默认 960 × 680 DIP，首次显示经 `CursorScreen` 居中到鼠标所在显示器工作区，主界面非置顶，失焦不自动收起，`Esc` / Win 键 / 托盘退出才收起。
-- 顶部菜单（`webui/src/components/chrome/MenuBar.vue`）：「系统工具」「内置工具」「实用工具」「设置」「帮助」；工作区工具栏切换开发环境 / 熔岩环境；内容区、21 个工具、设置、关于、剪贴板与文件预览全部是 SPA 路由。**不要再恢复任何 WPF 启动器、工具窗、设置窗或关于窗**。
+- 顶部菜单（`webui/src/components/chrome/MenuBar.vue`）：「系统工具」「内置工具」「实用工具」「设置」「帮助」；工作区工具栏切换开发环境 / 熔岩环境；内容区、26 个工具、设置、关于、剪贴板与文件预览全部是 SPA 路由。**不要再恢复任何 WPF 启动器、工具窗、设置窗或关于窗**。
 - 工具目录：C# 侧 `DevEnv/Infrastructure/ToolCatalog.cs` 供 bridge 的 `catalog.get` 使用；前端菜单与懒加载路由在 `webui/src`。新增工具要同时更新 `ToolCatalog`、`WebShellBridge.MigratedToolRoutes`、Vue 路由与页面，并在 `--webui-full-check` 里补一条工具页检查。开发环境 / 熔岩环境固定为 `#/devenv` / `#/lava`。
-- **内嵌独立小工具**：WxMedia（WxImage / WxMusic / WxVideo / WxNote）与 WiFi 密码查看器是独立 C++ exe，预编译后放在 `DevEnv/Resources/apps/`（故意入库的发布资源），`DevEnv.csproj` 以 `LogicalName="bundled/apps/..."` 嵌入主 exe；运行时由 `DevEnv.Core/BundledResources` 解压到本地缓存，`DevEnv.Core/BundledTools.Catalog` 维护工具键与文件名，SPA 经 bridge 用 `Process.Start` 从缓存启动，发布目录仍只有一个 exe。**C++ 工具必须静态链接 GCC 运行时**（MinGW 下加 `-static -static-libgcc -static-libstdc++`），否则脱离 MinGW PATH 从缓存启动会报缺少 `libstdc++-6.dll` / `libgcc_s_seh-1.dll`。更新这些 exe 跑 `scripts/build-bundled-tools.ps1`（需要 cmake + MinGW，脚本会用临时盘符规避非 ASCII 路径），然后重新 `make build`。新增 / 删除工具要同时改 `BundledTools.Catalog` 与 `ToolCatalog.UtilityDefinitions`。
+- **WxMedia 与 WiFi 密码查看器已改为 C# + WebView**：WxImage / WxMusic / WxVideo / WxNote / WiFi 密码查看器都是 SPA 路由（`#/tools/wx-*`、`#/tools/wifi-password`），界面在 `webui/src/tools/`，逻辑在 `DevEnv.Core`（WiFi 扫描 `Wifi/`、文本读写 `TextTools/`）与 bridge 的 `files.list` / `files.url` / `media.urls` / `text.read` / `text.write`；音频视频通过 `files.local` 的 Range 响应交给 HTML5 `<audio>/<video>`。不再有内嵌 C++ exe、`BundledTools` 或 `scripts/build-bundled-tools.ps1`；旧 `WiFiPasswordViewer/` 与 `WxMedia/` 目录已在迁移完成后删除。新增 / 删除这类工具要同时改 `ToolCatalog.UtilityDefinitions`、`WebShellBridge.MigratedToolRoutes`、Vue 路由与页面，并补 `--webui-full-check` 工具页检查。
 - **多屏跟鼠标**：主窗口、旧预览回退窗等在**首次显示**时经 `CursorScreen` 居中到鼠标所在显示器工作区，不要用 `SystemParameters.WorkArea`（只描述主屏）或 `CenterScreen`。已可见的窗口不要强行挪位置；有可见 Owner 的模态框继续 `CenterOwner`。
 - **快捷方式数据**：`data.json` 的 `LauncherLayout`、`NativeAtomList` / `FolderAtomList` / `WebAtomList` 仍保留，供旧数据兼容与开始菜单 / 快速访问同步使用，但界面已经全部移除，不要再恢复排序、分组、框选或添加按钮。`ShortcutService.EnsureStartMenuShortcuts` 仍可能在首次真实启动时后台补建受管开始菜单快捷方式。
 - **开始菜单与快速访问同步**：`StartMenuService` / `QuickAccessService` 的读写与对账逻辑保留在 `DevEnv.Core`，不再有 WPF 界面入口；Shell COM 必须在 STA 线程调用，读不到列表时跳过本次对账、绝不据此删数据。
@@ -85,7 +85,7 @@
 
 ### 工具路由与系统维护
 
-- 21 个工具全部是 SPA 路由（`#/tools/<id>`），按路由懒加载；设置、关于、剪贴板、预览同样是路由。**不要再恢复 `ToolWindowHost`、独立工具窗或 WPF 内容区**。工具页与 bridge 的映射见 `webui/src/tools/` 与 `WebShellBridge.MigratedToolRoutes`。
+- 26 个工具全部是 SPA 路由（`#/tools/<id>`），按路由懒加载；设置、关于、剪贴板、预览同样是路由。**不要再恢复 `ToolWindowHost`、独立工具窗或 WPF 内容区**。工具页与 bridge 的映射见 `webui/src/tools/` 与 `WebShellBridge.MigratedToolRoutes`。
 - 新增工具：在 `ToolCatalog`（菜单目录）、`WebShellBridge.MigratedToolRoutes`（id → 路由）与 `webui/src/router` 增加条目，并新建 Vue 页面；`--webui-full-check` 会自动检查所有已迁移工具页。
 - 全局热键挂在 `App` 启动时创建的**隐藏 HWND**（`_hotkeySource`）上，不依赖任何窗口；托盘「显示主窗口」、单击托盘、`Ctrl+Alt+D`、二次启动只打开 Vue 主窗口。
 - `HostCallbacks.OnShowDevelopmentWindow` / `OnShowMonitorWindow` 仅作兼容：分别打开 `#/devenv` 与 `#/tools/network`。
@@ -134,10 +134,10 @@ make deploy-web                   # 官网 / 文档站构建并部署到 Cloudfl
 - 整个进程只有主窗口一个 WebView2；熔岩翻译通过同一个 WebView2 加载外部翻译站（`Alt+Space`），页面右上角注入浮动条提供「返回主页 / 站点切换 / 填充剪贴板」，回到 `devenv.local` 即恢复 SPA。截图 / OCR / 取色 / 语音浮层保持原生。
 - 设置四页签已迁到 Vue：`SettingsPage.vue` + `GeneralTab` / `HotkeysTab` / `VoiceTab` / `ServiceTab`；快捷键用宿主 `HotkeyCaptureService`（临时 `WH_KEYBOARD_LL`，录制期间 `HotkeyCaptureState` 挂起全局热键），服务/模型/组件操作走 `sigxor.*` bridge，下载与安装用后台任务 + 进度事件。
 - 工具全部在 SPA 路由内，`tool.open` 只做 id → 路由切换；旧 `ToolWindowHost` 与 WPF 工具视图已删除。
-- P2–P3 已迁移全部 21 个工具（14 个表单/文件工具 + 进程/服务/网络/端口/测速/断网修复/ARP），页面在 `webui/src/tools/`，按路由懒加载；`catalog.get` 对已迁移项返回 `action="route"` + `route`，`MenuBar` 直接 `router.push`。新增迁移时只需在 `WebShellBridge.MigratedToolRoutes` / `MigratedSystemToolRoutes` 加一条并新建页面。
+- P2–P3 已迁移全部 26 个工具（14 个表单/文件工具 + 进程/服务/网络/端口/测速/断网修复/ARP + WxMedia 四件套与 WiFi 密码查看器），页面在 `webui/src/tools/`，按路由懒加载；`catalog.get` 对已迁移项返回 `action="route"` + `route`，`MenuBar` 直接 `router.push`。新增迁移时只需在 `WebShellBridge.MigratedToolRoutes` / `MigratedSystemToolRoutes` 加一条并新建页面。
 - P3 已迁移开发环境（`#/devenv`，`DevEnvWorkspace.vue`）与熔岩环境（`#/lava`，`LavaWorkspace.vue`）；P4 已迁移剪贴板（`#/clipboard`），web 模式下快捷键 / 托盘 / bridge 都直接打开 SPA 路由，旧 `ClipboardWindow` 只服务旧壳。
 - P5 已迁移文件预览：空格预览 / 文件关联经 `ShellPreviewService` → `WebShellHost.ShowPreview` 复用主窗口进入 `#/preview`；Bridge 为 `preview.current/close/load/markdown/saveText/saveHex/toggleSmall/openLegacy`，文本（可编辑保存）、图片（缩放拖动）、SVG、PDF、音视频、字体、CSV、Markdown（源码 / Markdig 渲染）、网页、压缩包、二进制（可编辑）、文件夹（后退 / 前进 / 上级）与 Office（`@vue-office/docx` / `excel` / `pptx`，字节走 `files.local`）都在 SPA 内完成；「小窗」由宿主保存几何后置顶缩到鼠标屏右上角。旧 `office-preview.html/js` 仅供旧 WPF 回退。
-- 自检：`燧岚开发盒子.exe --webui-check %TEMP%\webui.txt`，覆盖窗口 / Bridge / 菜单 / 设置四页签 / 主题 / RPC / `files.local` Range / 翻译站点目录 / JS 未捕获错误；`--webui-full-check` 会额外初始化 SigXor，读取真实设置与服务状态、验证设置保存往返，用 `SendInput` 注入 `Ctrl+Alt+F10` 验证快捷键录制，并检查全部 21 个工具页、开发/熔岩工作区、剪贴板与文件预览（文本预览 / 保存、图片/CSV/二进制/压缩包/PDF/SVG/音频/字体/Office/文件夹类型，以及 Office 组件实际渲染），还有监控快照、断网适配器/历史、ARP 状态（当前 104 项 PASS）。
+- 自检：`燧岚开发盒子.exe --webui-check %TEMP%\webui.txt`，覆盖窗口 / Bridge / 菜单 / 设置四页签 / 主题 / RPC / `files.local` Range / 翻译站点目录 / JS 未捕获错误；`--webui-full-check` 会额外初始化 SigXor，读取真实设置与服务状态、验证设置保存往返，用 `SendInput` 注入 `Ctrl+Alt+F10` 验证快捷键录制，并检查全部 26 个工具页、开发/熔岩工作区、剪贴板与文件预览（文本预览 / 保存、图片/CSV/二进制/压缩包/PDF/SVG/音频/字体/Office/文件夹类型，以及 Office 组件实际渲染），还有 WxNote 文本读写、WxImage 文件夹列表、监控快照、断网适配器/历史、ARP 状态（当前 114 项 PASS）。
 - `files.local` 的 206 响应必须用限长流（`RangeReadStream`），WebView2 会读完整个传入的 Stream，不认 `Content-Length`。
 
 **编译检查与测试统一用 `make build` / `make test`，不要用 `make run` 代替**：`make build` 固定写入 Release 输出，`make run` 固定以 Debug 运行。两个目标都会先执行 `scripts/stop-app.ps1`，把正在运行的 `燧岚开发盒子.exe`（含托盘实例）关掉再构建，所以不会出现输出文件被占用导致 `dotnet build` 失败；脚本以 `--updater` 开头的更新器助手进程会跳过。只有确实要启动界面时才用 `make run`。
@@ -152,7 +152,7 @@ make deploy-web                   # 官网 / 文档站构建并部署到 Cloudfl
 4. **版本号有三处单一事实来源，必须同改**：`VERSION`、`DevEnv/DevEnv.csproj`（`Version` / `AssemblyVersion` / `FileVersion` / `InformationalVersion`，后两者形如 `X.Y.Z.0`）、`CHANGELOG.md` 里的 `## [x.y.z] - 日期`。改完跑 `make verify`；CI 会重复校验同一件事，不一致就构建失败。
 5. **构建产物保留在各项目目录**。使用 .NET SDK 默认的 `<项目目录>/bin/`、`<项目目录>/obj/`，不要通过 `Directory.Build.props` 或 csproj 重定向到仓库根目录；仓库不保留 `global.json`，使用本机安装且支持 .NET 10 的 SDK。根目录的 `Directory.Build.props` 只放跨项目共用的构建开关（当前只有本机 `NuGetAudit=false`，CI 仍开启审计），不要在里面重定向输出目录。
 6. **品牌、显示名与程序标识**：产品显示名为 **燧岚开发盒子**（域名 devenv.cn）；界面文案 / `Product` / 托盘 / 关于页 / 安装器 / **程序集名 / 进程名 / 产物** 全部是 `燧岚开发盒子`（产出 `燧岚开发盒子.exe`，代码里用 `DevEnv.Core.HostIdentity` 取文件名，不要另写字面量）。上一版曾用 `Fireneb DevEnv`，该名称只作为升级迁移名称保留，**已安装 `Fireneb DevEnv.exe` 的用户无法跨文件名自动更新，需要一次性下载新包**。项目目录仍为 `DevEnv` / `DevEnv.Core`，命名空间为 `DevEnv.Host` / `DevEnv.Core`；**用户数据目录、本地缓存、Release 资产前缀、仓库与域名继续用 `DevEnv`**（`文档\FNSoftware\DevEnv`、`%LOCALAPPDATA%\DevEnv`）。旧版用户数据在 `文档\FNSoftware\DevBox` 时，启动时会迁入 `data.json` / `icons`。
-7. **构建产物不入库**。`website/` 的 `.gitignore` 已忽略 `node_modules`、`dist` 等；`DevEnv.Core/LavaEnv/Resources/tools/7zr.exe` 与 `DevEnv/Resources/apps/*.exe`（内嵌的 WxMedia 与 WiFi 密码查看器）是**故意入库**的例外：前者让 CI 全新克隆也能解压 7z / tar.gz，后者由 `scripts/build-bundled-tools.ps1` 预编译后随主 exe 发布，`.NET` 构建流程不负责编译它们。
+7. **构建产物不入库**。`website/` 的 `.gitignore` 已忽略 `node_modules`、`dist` 等；`DevEnv.Core/LavaEnv/Resources/tools/7zr.exe` 是**故意入库**的例外：它让 CI 全新克隆也能解压 7z / tar.gz。WxMedia 与 WiFi 密码查看器已改为 C# + Vue，不再有 `DevEnv/Resources/apps/*.exe` 或预编译 C++ 小工具。
 8. **全局热键跟随宿主生命周期**：主窗句柄就绪后注册，窗口关闭时释放；句柄重建时需 `Rebind` 补注册。
 9. **改功能就同步文档**：模块级改动更新 `website/guide/` 下对应指南与 `CHANGELOG.md`；发版流程见 `website/guide/releases.md`。
 10. **WPF 与 WinForms 同名类型必须显式别名**。`DevEnv.Host` 同时开了 `UseWPF` 与 `UseWindowsForms`（后者只为托盘与文件对话框），并已 `<Using Remove="System.Windows.Forms" />`；需要时写 `using Forms = System.Windows.Forms;`、`using WpfClipboard = System.Windows.Clipboard;`，**不要**裸写 `using System.Windows.Forms;`。

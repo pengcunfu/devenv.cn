@@ -27,6 +27,8 @@ using DevEnv.Core.SigXor.Markdown;
 using DevEnv.Core.SystemInfo.Services;
 using DevEnv.Core.TextTools.Models;
 using DevEnv.Core.TextTools.Services;
+using DevEnv.Core.Wifi.Models;
+using DevEnv.Core.Wifi.Services;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.SigXor;
 using DevEnv.Host.SigXor.Services;
@@ -89,6 +91,11 @@ internal sealed class WebShellBridge : IDisposable
         ["speed"] = "/tools/speed",
         ["net-repair"] = "/tools/net-repair",
         ["arp-guard"] = "/tools/arp-guard",
+        ["wx-image"] = "/tools/wx-image",
+        ["wx-music"] = "/tools/wx-music",
+        ["wx-video"] = "/tools/wx-video",
+        ["wx-note"] = "/tools/wx-note",
+        ["wifi-password"] = "/tools/wifi-password",
     };
 
     /// <summary>系统工具菜单里已经能直接进 Vue 页面的 key。</summary>
@@ -1244,6 +1251,149 @@ internal sealed class WebShellBridge : IDisposable
             case "preview.toggleSmall":
                 return new { ok = true, small = _window.TogglePreviewSmall() };
 
+            case "wifi.scan":
+            {
+                WifiScanResult result = await WifiPasswordService.ScanAsync();
+                return new
+                {
+                    ok = result.Ok,
+                    error = result.Error,
+                    elevated = result.Elevated,
+                    profiles = result.Profiles,
+                };
+            }
+
+            case "files.list":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                string filter = GetString(parameters, "kind") ?? "all";
+                if (!Directory.Exists(path))
+                    return new { ok = false, error = "文件夹不存在", entries = Array.Empty<object>() };
+
+                var entries = new List<FileEntry>();
+                int skipped = 0;
+                try
+                {
+                    foreach (string file in Directory.EnumerateFiles(path))
+                    {
+                        try
+                        {
+                            ContentKind kind = FileTypeDetector.ByExtension(Path.GetExtension(file));
+                            if (!MatchesFileKind(filter, kind))
+                                continue;
+                            var info = new FileInfo(file);
+                            entries.Add(new FileEntry
+                            {
+                                Name = info.Name,
+                                FullPath = info.FullName,
+                                Length = info.Length,
+                                LastWriteTime = info.LastWriteTime,
+                                Kind = kind,
+                            });
+                            if (entries.Count >= 3000)
+                                break;
+                        }
+                        catch
+                        {
+                            skipped++;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    return new { ok = false, error = ex.Message, entries = Array.Empty<object>() };
+                }
+
+                var ordered = entries
+                    .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(entry => new
+                    {
+                        name = entry.Name,
+                        fullPath = entry.FullPath,
+                        size = entry.Length,
+                        sizeText = entry.SizeText,
+                        modified = entry.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                        kind = entry.Kind.ToString(),
+                        kindText = entry.KindText,
+                    })
+                    .ToList();
+                return new
+                {
+                    ok = true,
+                    path = Path.GetFullPath(path),
+                    directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? "",
+                    entries = ordered,
+                    skipped,
+                };
+            }
+
+            case "files.url":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                if (!File.Exists(path))
+                    return new { ok = false, error = "文件不存在", url = (string?)null };
+                _window.FileServer?.Authorize(path);
+                return new
+                {
+                    ok = true,
+                    url = "https://files.local/get?path=" + Uri.EscapeDataString(path),
+                };
+            }
+
+            case "media.urls":
+            {
+                var items = new List<object>();
+                if (parameters is JsonElement element
+                    && element.TryGetProperty("paths", out JsonElement pathsElement)
+                    && pathsElement.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement item in pathsElement.EnumerateArray())
+                    {
+                        string path = item.GetString() ?? "";
+                        if (!File.Exists(path))
+                            continue;
+                        try
+                        {
+                            _window.FileServer?.Authorize(path);
+                            var info = new FileInfo(path);
+                            items.Add(new
+                            {
+                                path = info.FullName,
+                                name = info.Name,
+                                size = info.Length,
+                                sizeText = FileEntry.FormatSize(info.Length),
+                                url = "https://files.local/get?path=" + Uri.EscapeDataString(info.FullName),
+                            });
+                        }
+                        catch
+                        {
+                            // 单个文件失败时跳过
+                        }
+                    }
+                }
+                return new { ok = true, items };
+            }
+
+            case "text.encodings":
+                return new { encodings = NoteTextService.EncodingNames };
+
+            case "text.read":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                return NoteTextService.Read(path);
+            }
+
+            case "text.write":
+            case "files.writeText":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                string text = GetString(parameters, "text") ?? "";
+                string encoding = GetString(parameters, "encoding") ?? "UTF-8";
+                string lineEnding = GetString(parameters, "lineEnding") ?? "CRLF";
+                (bool Ok, string Error) saved = NoteTextService.Write(path, text, encoding, lineEnding);
+                return new OperationDto { Ok = saved.Ok, Message = saved.Error };
+            }
+
             case "preview.openLegacy":
             {
                 string path = GetString(parameters, "path") ?? "";
@@ -1389,6 +1539,16 @@ internal sealed class WebShellBridge : IDisposable
                 throw new InvalidOperationException($"未知 bridge 方法：{method}");
         }
     }
+
+    private static bool MatchesFileKind(string filter, ContentKind kind) => filter.ToLowerInvariant() switch
+    {
+        "image" => kind is ContentKind.Image or ContentKind.Svg,
+        "audio" => kind is ContentKind.Audio,
+        "video" => kind is ContentKind.Video,
+        "text" => kind is ContentKind.Text or ContentKind.Code
+            or ContentKind.Markdown or ContentKind.Csv or ContentKind.WebPage,
+        _ => true,
+    };
 
     private WebShellInfoDto BuildInfo()
     {

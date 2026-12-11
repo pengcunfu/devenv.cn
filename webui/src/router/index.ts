@@ -29,6 +29,11 @@ const ServicesToolPage = () => import('@/tools/ServicesToolPage.vue')
 const NetworkToolPage = () => import('@/tools/NetworkToolPage.vue')
 const NetworkRepairToolPage = () => import('@/tools/NetworkRepairToolPage.vue')
 const ArpGuardToolPage = () => import('@/tools/ArpGuardToolPage.vue')
+const WifiPasswordToolPage = () => import('@/tools/WifiPasswordToolPage.vue')
+const WxImageToolPage = () => import('@/tools/WxImageToolPage.vue')
+const WxMusicToolPage = () => import('@/tools/WxMusicToolPage.vue')
+const WxVideoToolPage = () => import('@/tools/WxVideoToolPage.vue')
+const WxNoteToolPage = () => import('@/tools/WxNoteToolPage.vue')
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -61,6 +66,11 @@ const router = createRouter({
     { path: '/preview', component: PreviewPage, meta: { title: '文件预览' } },
     { path: '/tools/net-repair', component: NetworkRepairToolPage, meta: { title: '断网修复' } },
     { path: '/tools/arp-guard', component: ArpGuardToolPage, meta: { title: 'ARP 防护' } },
+    { path: '/tools/wifi-password', component: WifiPasswordToolPage, meta: { title: 'WiFi 密码查看器' } },
+    { path: '/tools/wx-image', component: WxImageToolPage, meta: { title: 'WxImage 图片查看器' } },
+    { path: '/tools/wx-music', component: WxMusicToolPage, meta: { title: 'WxMusic 音乐播放器' } },
+    { path: '/tools/wx-video', component: WxVideoToolPage, meta: { title: 'WxVideo 视频播放器' } },
+    { path: '/tools/wx-note', component: WxNoteToolPage, meta: { title: 'WxNote 记事本' } },
     { path: '/tools/:id', name: 'tool', component: ToolPlaceholderPage, props: true, meta: { title: '工具' } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

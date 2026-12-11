@@ -65,7 +65,7 @@ async function openLogs() {
       <p class="version">v{{ app.version }}</p>
       <p class="description">
         当前主界面运行在单个 WebView2 中，业务能力仍由 DevEnv.Core 提供。
-        设置四页签、快捷键录制、语音与组件管理、21 个工具、开发环境、熔岩环境、剪贴板与文件预览已经接入 Vue；Office 文档预览暂回退旧窗。
+        设置四页签、快捷键录制、语音与组件管理、26 个工具、开发环境、熔岩环境、剪贴板与文件预览已经接入 Vue；Office 文档预览暂回退旧窗。
       </p>
       <el-descriptions :column="2" border>
         <el-descriptions-item label="Bridge 版本">{{ app.info?.webUi ?? 'P1' }}</el-descriptions-item>
