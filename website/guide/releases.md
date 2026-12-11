@@ -2,6 +2,13 @@
 
 DevEnv 通过 [GitHub Releases](https://github.com/pengcunfu/devenv.cn/releases) 以 **便携 zip + 自研自更新** 分发 Windows 64 位版本。
 
+::: tip 最新版本下载
+当前版本 **v1.3.0**，仓库已公开。
+
+- 最新版下载页：[github.com/pengcunfu/devenv.cn/releases/latest](https://github.com/pengcunfu/devenv.cn/releases/latest)
+- v1.3.0 便携包直达：[DevEnv-1.3.0-win-x64.zip](https://github.com/pengcunfu/devenv.cn/releases/download/v1.3.0/DevEnv-1.3.0-win-x64.zip)
+:::
+
 ## 用户：如何安装与更新
 
 ### 首次安装

@@ -7,9 +7,9 @@ FireNeb 出品的 Windows 开发环境管理工具。产品显示名、程序集
 [![Docs](https://img.shields.io/badge/docs-devenv.cn-blue)](https://devenv.cn/)
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](https://github.com/pengcunfu/devenv.cn/blob/master/LICENSE)
 
-Windows 上的开发环境管理工具：应用与服务集中管理、熔岩绿色版环境、熔岩网页翻译、网络监控、进程监控、服务监控、熔岩剪贴板、文件解锁与粉碎、C 盘清理、正则测试、文本对比、批量重命名、颜色工具、系统信息、系统工具快捷入口。
+Windows 上的开发环境管理工具：应用与服务集中管理、熔岩绿色版环境、熔岩网页翻译、网络监控、进程监控、服务监控、熔岩剪贴板、文件解锁与粉碎、C 盘清理、正则测试、文本对比、批量重命名、颜色工具、系统信息，以及内嵌的 WxImage 图片查看器、WxMusic 音乐播放器、WxVideo 视频播放器、WxNote 记事本与 WiFi 密码查看器。
 
-**当前版本：1.2.0** · 品牌：[FireNeb](https://fireneb.com) · 开源协议：[Apache License 2.0](LICENSE)
+**当前版本：1.3.0** · 品牌：[FireNeb](https://fireneb.com) · 开源协议：[Apache License 2.0](LICENSE)
 
 ## 下载与更新
 
@@ -49,7 +49,7 @@ make test                 # 服务层单元测试（DevEnv.Tests，Release）
 ## 发版（维护者）
 
 1. 更新 `VERSION`、`DevEnv/DevEnv.csproj`、`CHANGELOG.md`
-2. `git tag v1.2.0 && git push origin v1.2.0`
+2. `git tag v1.3.0 && git push origin v1.3.0`
 3. GitHub Actions 自动构建安装包 / 更新包 / 便携包并创建 Release
 
 详见 [版本发布](https://devenv.cn/guide/releases)。

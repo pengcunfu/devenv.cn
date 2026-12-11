@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-11
+
 ### Fixed
 - 修复 WiFi 密码查看器从 DevEnv 菜单启动时报缺少 `libstdc++-6.dll` / `libgcc_s_seh-1.dll`：MinGW 构建原先没有静态链接 GCC 运行时，只有 PATH 里带 MinGW 目录时才能启动，从内嵌缓存启动就会弹「找不到 DLL」；`WiFiPasswordViewer/CMakeLists.txt` 改为 `-static -static-libgcc -static-libstdc++`，重新构建并更新 `DevEnv/Resources/apps/WiFiPasswordViewer.exe`
 - 修复 Win11 多标签资源管理器空格预览总是预览第一个标签页：同一顶层窗口的多个标签页在 Shell.Application 集合里是多个对象、HWND 相同，原来取第一个匹配项；现在按 z 序找到当前标签页的 `ShellTabWindowClass` 宿主，再用 `IShellBrowser.GetWindow` 匹配到对应标签页读取选中项，活动标签页没有选中项时不会再误用其它标签页的选择
@@ -315,7 +317,8 @@
 - VitePress 在线文档与 GitHub Pages 部署
 - MIT 开源协议
 
-[Unreleased]: https://github.com/pengcunfu/devenv.cn/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/pengcunfu/devenv.cn/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/pengcunfu/devenv.cn/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/pengcunfu/devenv.cn/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/pengcunfu/devenv.cn/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/pengcunfu/devenv.cn/releases/tag/v1.0.0

@@ -8,7 +8,7 @@ namespace DevEnv.Host.SigXor;
 /// </summary>
 public static class VersionInfo
 {
-    /// <summary>当前程序集版本，如 "1.2.0"（去掉第 4 段 revision）。</summary>
+    /// <summary>当前程序集版本，如 "1.3.0"（去掉第 4 段 revision）。</summary>
     public static string Version
     {
         get
