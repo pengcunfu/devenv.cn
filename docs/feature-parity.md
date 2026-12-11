@@ -72,17 +72,19 @@
 
 | 类型 | 新实现 | 状态 |
 |------|--------|------|
-| Text / Code | 源码 `<pre>`（CodeMirror 后续） | P5 已迁移 |
-| Hex | 只读 64 KB 十六进制视图（编辑后续） | P5 已迁移 |
-| Image | `<img>` + `files.local` | P5 已迁移 |
+| Text / Code | 源码 `<pre>` + textarea 编辑，原子保存并保留原编码 / BOM | P5 已迁移 |
+| Hex | 64 KB 十六进制视图；未截断文件可编辑并原子保存 | P5 已迁移 |
+| Image | `<img>` + `files.local`，滚轮缩放 / 拖动 / 适应窗口 | P5 已迁移 |
 | Svg | `<img>` + `files.local` | P5 已迁移 |
 | Archive | ZIP/TAR/TAR.GZ 列目录，7z/rar 提示 | P5 已迁移 |
 | Csv | Vue 表格（最多 500 行 / 80 列） | P5 已迁移 |
 | Font | `@font-face` + 样例文本 | P5 已迁移 |
-| Document | 回退旧预览窗口 | P5 回退旧窗 |
-| Markdown | 源码视图（渲染后续） | P5 已迁移 |
+| Document | Vue 组件 `@vue-office/docx` / `excel` / `pptx`，字节经 `files.local` | P5 已迁移 |
+| Markdown | 默认源码；按需 Markdig 渲染（`preview.markdown`，原始 HTML 已转义） | P5 已迁移 |
 | WebPage | 源码 + 沙箱 iframe | P5 已迁移 |
 | Audio / Video | HTML5 + `files.local` Range | P5 已迁移 |
 | Pdf | iframe 内置 PDF 查看器 | P5 已迁移 |
-| Binary | 只读十六进制视图 | P5 已迁移 |
-| Folder | Vue 列表导航 | P5 已迁移 |
+| Binary | 64 KB 十六进制视图，未截断可编辑 | P5 已迁移 |
+| Folder | Vue 列表导航，后退 / 前进 / 上级，双击进入 / 打开文件 | P5 已迁移 |
+
+预览沿用主窗口的原生标题栏；标题栏「小窗」保存当前几何后置顶缩到鼠标所在屏右上角，点「还原」恢复。文件队列用 `←` / `→` 与标题栏箭头切换，文件夹内另有后退 / 前进 / 上级。文本、Markdown 源码与 Hex 可直接编辑，保存走 `AtomicFile` 并保留原编码 / BOM。

@@ -536,6 +536,26 @@ public static class WebShellProbe
                     Check("文件预览进入单页", previewPage);
                     Check("文本预览内容", previewText);
 
+                    const string savedText = "preview-probe-content-saved";
+                    string saveScript = """
+                        window.__probeSaveResult = null;
+                        window.__devenvInvoke('preview.saveText', { path: __PATH__, text: __TEXT__ })
+                          .then(r => window.__probeSaveResult = r)
+                          .catch(e => window.__probeSaveResult = { ok: false, error: String(e) });
+                        """
+                        .Replace("__PATH__", JsonSerializer.Serialize(previewFile))
+                        .Replace("__TEXT__", JsonSerializer.Serialize(savedText));
+                    await window.ExecuteScriptAsync(saveScript);
+                    for (var attempt = 0; attempt < 20; attempt++)
+                    {
+                        await Task.Delay(150);
+                        string pending = Unwrap(await window.ExecuteScriptAsync(
+                            "JSON.stringify(window.__probeSaveResult)"));
+                        if (pending != "null")
+                            break;
+                    }
+                    Check("文本保存", File.ReadAllText(previewFile) == savedText);
+
                     string typeDir = Path.Combine(
                         Path.GetTempPath(),
                         "devenv-webui-preview-types-" + Guid.NewGuid().ToString("N"));
@@ -566,7 +586,39 @@ public static class WebShellProbe
                     File.WriteAllText(typeSvg, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><rect width=\"10\" height=\"10\" fill=\"red\"/></svg>");
                     File.WriteAllBytes(typeAudio, [0x49, 0x44, 0x33]);
                     File.WriteAllBytes(typeFont, [0]);
-                    File.WriteAllBytes(typeDoc, [0x50, 0x4B, 0x03, 0x04]);
+                    using (var docx = ZipFile.Open(typeDoc, ZipArchiveMode.Create))
+                    {
+                        static void AddDocxPart(ZipArchive archive, string name, string content)
+                        {
+                            using var entry = archive.CreateEntry(name).Open();
+                            using var writer = new StreamWriter(entry, new UTF8Encoding(false));
+                            writer.Write(content);
+                        }
+
+                        AddDocxPart(docx, "[Content_Types].xml",
+                            """
+                            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+                              <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+                              <Default Extension="xml" ContentType="application/xml"/>
+                              <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+                            </Types>
+                            """);
+                        AddDocxPart(docx, "_rels/.rels",
+                            """
+                            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+                              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+                            </Relationships>
+                            """);
+                        AddDocxPart(docx, "word/document.xml",
+                            """
+                            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+                            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+                              <w:body><w:p><w:r><w:t>DEVEMV-OFFICE-PROBE</w:t></w:r></w:p><w:sectPr/></w:body>
+                            </w:document>
+                            """);
+                    }
                     Directory.CreateDirectory(typeFolder);
                     File.WriteAllText(Path.Combine(typeFolder, "child.txt"), "child");
 
@@ -635,9 +687,24 @@ public static class WebShellProbe
                         Check("预览类型 SVG", TypeKind("svg") == "Svg" && HasUrl("svg"));
                         Check("预览类型 音频", TypeKind("audio") == "Audio" && HasUrl("audio"));
                         Check("预览类型 字体", TypeKind("font") == "Font" && HasUrl("font"));
-                        Check("预览类型 Office", TypeKind("document") == "Document");
+                        Check("预览类型 Office", TypeKind("document") == "Document" && HasUrl("document"));
                         Check("预览类型 文件夹", TypeKind("folder") == "folder" && HasArray("folder", "entries"));
                     }
+
+                    WebShellHost.ShowPreview([typeDoc]);
+                    string officeText = "";
+                    for (var attempt = 0; attempt < 40; attempt++)
+                    {
+                        await Task.Delay(300);
+                        officeText = Unwrap(await window.ExecuteScriptAsync(
+                            "(document.querySelector('[data-testid=office-preview]')?.innerText || '')"));
+                        if (officeText.Contains("DEVEMV-OFFICE-PROBE", StringComparison.Ordinal))
+                            break;
+                    }
+                    Check(
+                        "Office 预览渲染",
+                        officeText.Contains("DEVEMV-OFFICE-PROBE", StringComparison.Ordinal),
+                        officeText.Length > 80 ? officeText[..80] : officeText);
 
                     try { Directory.Delete(typeDir, recursive: true); } catch { /* ignore */ }
                 }

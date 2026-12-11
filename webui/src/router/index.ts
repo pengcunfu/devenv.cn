@@ -7,7 +7,8 @@ import DevEnvWorkspace from '@/workspaces/DevEnvWorkspace.vue'
 import LavaWorkspace from '@/workspaces/LavaWorkspace.vue'
 import ToolPlaceholderPage from '@/pages/ToolPlaceholderPage.vue'
 import ClipboardPage from '@/pages/ClipboardPage.vue'
-import PreviewPage from '@/pages/PreviewPage.vue'
+
+const PreviewPage = () => import('@/pages/PreviewPage.vue')
 
 const JsonToolPage = () => import('@/tools/JsonToolPage.vue')
 const CodecToolPage = () => import('@/tools/CodecToolPage.vue')

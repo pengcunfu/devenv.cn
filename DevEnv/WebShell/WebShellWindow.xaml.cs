@@ -41,7 +41,9 @@ public partial class WebShellWindow : Window
     private bool _previewMode;
     private bool _previewWasVisible;
     private bool _previewSavedTopmost;
+    private bool _previewSmall;
     private Rect _previewSavedBounds;
+    private Rect _previewSmallSavedBounds;
 
     public WebShellWindow()
     {
@@ -86,9 +88,14 @@ public partial class WebShellWindow : Window
         if (!_previewMode)
         {
             _previewMode = true;
+            _previewSmall = false;
             _previewWasVisible = IsVisible;
             _previewSavedTopmost = Topmost;
             _previewSavedBounds = IsVisible ? new Rect(Left, Top, Width, Height) : Rect.Empty;
+        }
+        else if (_previewSmall)
+        {
+            ExitPreviewSmall();
         }
 
         _previewPaths = paths.ToList();
@@ -110,12 +117,53 @@ public partial class WebShellWindow : Window
         _bridge?.PostPreviewOpen(_previewPaths);
     }
 
+    /// <summary>预览小窗：保存当前几何，置顶缩到鼠标所在屏右上角；再次调用还原。</summary>
+    public bool TogglePreviewSmall()
+    {
+        if (!_previewMode)
+            return false;
+
+        if (_previewSmall)
+        {
+            ExitPreviewSmall();
+            return false;
+        }
+
+        _previewSmall = true;
+        _previewSmallSavedBounds = new Rect(Left, Top, Width, Height);
+        var area = CursorScreen.GetWorkAreaDip();
+        double width = Math.Min(560, Math.Max(360, area.Width - 32));
+        double height = Math.Min(420, Math.Max(260, area.Height - 32));
+        Width = width;
+        Height = height;
+        Left = area.Left + area.Width - width - 16;
+        Top = area.Top + 16;
+        Topmost = true;
+        return true;
+    }
+
+    private void ExitPreviewSmall()
+    {
+        if (!_previewSmall)
+            return;
+
+        _previewSmall = false;
+        if (!_previewSmallSavedBounds.IsEmpty)
+        {
+            Left = _previewSmallSavedBounds.Left;
+            Top = _previewSmallSavedBounds.Top;
+            Width = _previewSmallSavedBounds.Width;
+            Height = _previewSmallSavedBounds.Height;
+        }
+    }
+
     /// <summary>退出预览模式：恢复原几何、置顶状态与可见性，并通知 SPA 返回。</summary>
     public void ExitPreviewMode()
     {
         if (!_previewMode)
             return;
 
+        ExitPreviewSmall();
         _previewMode = false;
         Topmost = _previewSavedTopmost;
         if (!_previewSavedBounds.IsEmpty)

@@ -22,6 +22,7 @@ using DevEnv.Core.NetworkWatch.Models;
 using DevEnv.Core.ServiceWatch.Models;
 using DevEnv.Core.Services;
 using DevEnv.Core.SigXor;
+using DevEnv.Core.SigXor.Markdown;
 using DevEnv.Core.SystemInfo.Services;
 using DevEnv.Core.TextTools.Models;
 using DevEnv.Core.TextTools.Services;
@@ -1236,6 +1237,9 @@ internal sealed class WebShellBridge : IDisposable
                 _window.ExitPreviewMode();
                 return new OperationDto { Ok = true, Message = "已关闭预览" };
 
+            case "preview.toggleSmall":
+                return new { ok = true, small = _window.TogglePreviewSmall() };
+
             case "preview.openLegacy":
             {
                 string path = GetString(parameters, "path") ?? "";
@@ -1247,6 +1251,15 @@ internal sealed class WebShellBridge : IDisposable
 
             case "preview.load":
                 return BuildPreview(GetString(parameters, "path") ?? "");
+
+            case "preview.markdown":
+                return BuildMarkdown(GetString(parameters, "path") ?? "");
+
+            case "preview.saveText":
+                return await SavePreviewTextAsync(parameters);
+
+            case "preview.saveHex":
+                return await SavePreviewHexAsync(parameters);
 
             case "update.check":
             {
@@ -1595,6 +1608,7 @@ internal sealed class WebShellBridge : IDisposable
         string? text = null;
         string? encodingName = null;
         string? hexText = null;
+        string? hex = null;
         string? notice = null;
         bool truncated = false;
         object? entries = null;
@@ -1630,6 +1644,7 @@ internal sealed class WebShellBridge : IDisposable
                     var bytes = new byte[count];
                     stream.ReadExactly(bytes);
                     hexText = FormatHex(bytes);
+                    hex = Convert.ToHexString(bytes);
                     truncated = stream.Length > maxBytes;
                 }
                 catch (Exception ex)
@@ -1656,8 +1671,22 @@ internal sealed class WebShellBridge : IDisposable
                 break;
             }
             case ContentKind.Document:
-                notice = "Office 文档预览暂未迁移到 Vue，可用旧预览窗口打开。";
+            {
+                string extension = Path.GetExtension(path).ToLowerInvariant();
+                bool supported = extension is
+                    ".docx" or ".docm" or
+                    ".xlsx" or ".xlsm" or ".xls" or
+                    ".pptx" or ".pptm";
+                if (!supported)
+                {
+                    notice = "此 Office 格式暂不支持内置网页预览，可用旧预览窗口打开。";
+                    break;
+                }
+
+                _window.FileServer?.Authorize(path);
+                fileUrl = "https://files.local/get?path=" + Uri.EscapeDataString(path);
                 break;
+            }
             case ContentKind.Unknown:
                 notice = "无法识别此文件类型。";
                 break;
@@ -1676,10 +1705,126 @@ internal sealed class WebShellBridge : IDisposable
             text,
             encoding = encodingName,
             hexText,
+            hex,
             truncated,
             notice,
             entries,
         };
+    }
+
+    private async Task<object> SavePreviewTextAsync(JsonElement? parameters)
+    {
+        string path = GetString(parameters, "path") ?? "";
+        string text = GetString(parameters, "text") ?? "";
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return new { ok = false, error = "文件不存在" };
+
+        string full;
+        try
+        {
+            full = Path.GetFullPath(path);
+        }
+        catch (Exception ex)
+        {
+            return new { ok = false, error = ex.Message };
+        }
+
+        bool inPreview = _window.PreviewPaths.Any(
+            item => string.Equals(Path.GetFullPath(item), full, StringComparison.OrdinalIgnoreCase));
+        if (!inPreview)
+            return new { ok = false, error = "文件不在当前预览队列，拒绝写入" };
+
+        ContentKind kind = FileTypeDetector.Detect(full);
+        if (kind is not (ContentKind.Text or ContentKind.Code or ContentKind.Csv or ContentKind.Markdown))
+            return new { ok = false, error = "此类型不支持文本编辑" };
+
+        try
+        {
+            byte[] original = await File.ReadAllBytesAsync(full);
+            Encoding detected = EncodingService.Detect(original);
+            bool writeBom = detected.GetPreamble().Length > 0
+                && original.AsSpan().StartsWith(detected.GetPreamble());
+            var option = EncodingService.Options.FirstOrDefault(
+                item => item.Encoding.CodePage == detected.CodePage && item.WriteBom == writeBom);
+            if (string.IsNullOrEmpty(option.Name))
+                option = EncodingService.Options.FirstOrDefault(
+                    item => item.Encoding.CodePage == detected.CodePage);
+            if (string.IsNullOrEmpty(option.Name))
+                option = EncodingService.Options[0];
+
+            byte[] bytes = EncodingService.EncodeWithBom(text, option.Encoding, option.WriteBom);
+            await AtomicFile.WriteAsync(full, bytes);
+            return new { ok = true, message = "已保存", size = bytes.Length };
+        }
+        catch (Exception ex)
+        {
+            return new { ok = false, error = "保存失败：" + ex.Message };
+        }
+    }
+
+    private async Task<object> SavePreviewHexAsync(JsonElement? parameters)
+    {
+        string path = GetString(parameters, "path") ?? "";
+        string hex = GetString(parameters, "hex") ?? "";
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return new { ok = false, error = "文件不存在" };
+
+        string full;
+        try
+        {
+            full = Path.GetFullPath(path);
+        }
+        catch (Exception ex)
+        {
+            return new { ok = false, error = ex.Message };
+        }
+
+        bool inPreview = _window.PreviewPaths.Any(
+            item => string.Equals(Path.GetFullPath(item), full, StringComparison.OrdinalIgnoreCase));
+        if (!inPreview)
+            return new { ok = false, error = "文件不在当前预览队列，拒绝写入" };
+        if (FileTypeDetector.Detect(full) != ContentKind.Binary)
+            return new { ok = false, error = "此类型不支持十六进制编辑" };
+        if (new FileInfo(full).Length > 64 * 1024)
+            return new { ok = false, error = "文件超过 64 KB，暂不支持编辑" };
+
+        string cleaned = string.Concat(hex.Where(
+            c => !char.IsWhiteSpace(c) && c != ',' && c != '-' && c != ':'));
+        if (cleaned.Length == 0 || cleaned.Length % 2 != 0
+            || cleaned.Any(c => !Uri.IsHexDigit(c)))
+            return new { ok = false, error = "十六进制内容格式不正确" };
+
+        try
+        {
+            byte[] bytes = Convert.FromHexString(cleaned);
+            await AtomicFile.WriteAsync(full, bytes);
+            return new { ok = true, message = "已保存", size = bytes.Length };
+        }
+        catch (Exception ex)
+        {
+            return new { ok = false, error = "保存失败：" + ex.Message };
+        }
+    }
+
+    private static object BuildMarkdown(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+            return new { ok = false, error = "文件不存在" };
+        if (FileTypeDetector.Detect(path) != ContentKind.Markdown)
+            return new { ok = false, error = "不是 Markdown 文件" };
+
+        try
+        {
+            (string? text, string? encoding) loaded = TryReadPreviewText(path, out string? notice);
+            if (loaded.text is null)
+                return new { ok = false, error = notice ?? "无法读取 Markdown 文件" };
+            string html = MarkdownRenderer.ToHtml(loaded.text);
+            return new { ok = true, html, encoding = loaded.encoding, truncated = notice is not null, notice };
+        }
+        catch (Exception ex)
+        {
+            return new { ok = false, error = ex.Message };
+        }
     }
 
     private static (string? text, string? encoding) TryReadPreviewText(string path, out string? notice)

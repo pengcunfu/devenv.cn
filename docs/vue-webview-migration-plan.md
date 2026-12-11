@@ -1,6 +1,6 @@
 # Vue 单页 + 主 WebView2 + 独立翻译窗迁移规划
 
-> 状态：**规划中，未开工** · 2026-12-11
+> 状态：**P0–P5 已落地，P6 收尾中** · 2026-12-11
 >
 > 目标：把现有 WPF 界面整体改写为 Vue 3 单页应用，运行在**一个常驻 WebView2** 里；`DevEnv.Core` 业务层原样复用；托盘、全局热键、单实例、更新器、截图/语音等系统级能力继续留在 WPF/Win32 宿主。
 >
@@ -677,18 +677,18 @@ P3 完成监控、开发环境与熔岩环境；P4 完成剪贴板路由。至�
 
 | 类型 | 实现 |
 |------|------|
-| Text / Code | 源码 `<pre>`，编码自动检测，5 MB 上限 |
-| Markdown | 源码视图（渲染后续） |
+| Text / Code | 源码 `<pre>` + textarea 编辑，原子保存并保留原编码 / BOM，5 MB 上限 |
+| Markdown | 默认源码；按需 Markdig 渲染（`preview.markdown`，`DisableHtml`） |
 | WebPage | 源码 + 沙箱 iframe（`files.local`） |
 | Csv | Vue 表格，最多 500 行 / 80 列 |
-| Image / Svg | `<img>` + `files.local` |
+| Image / Svg | `<img>` + `files.local`，滚轮缩放 / 拖动 / 适应窗口 |
 | Audio / Video | HTML5 + `files.local` Range |
 | Pdf | iframe 内置 PDF 查看器 |
 | Font | `@font-face` + 样例文本 |
 | Archive | ZIP / TAR / TAR.GZ 列目录；7z / rar 给提示 |
-| Binary | 只读 64 KB 十六进制视图 |
-| Folder | Vue 列表导航，双击进入 / 打开文件 |
-| Office Document | 回退旧预览窗口 |
+| Binary | 64 KB 十六进制视图，未截断文件可编辑并原子保存 |
+| Folder | Vue 列表导航，后退 / 前进 / 上级，双击进入 / 打开文件 |
+| Office Document | Vue 组件 `@vue-office/docx` / `excel` / `pptx`，字节经 `files.local` |
 
 ### 宿主接线
 
@@ -699,16 +699,16 @@ P3 完成监控、开发环境与熔岩环境；P4 完成剪贴板路由。至�
 
 ### 验证结果
 
-- `--webui-full-check`：101 项 PASS，包含文本预览进入 / 内容 / 关闭恢复，以及 Text / Image / CSV / Binary / Archive / Pdf / Svg / Audio / Font / Office / Folder 的类型识别与文件 URL。
+- `--webui-full-check`：104 项 PASS，包含文本预览进入 / 内容 / 保存 / 关闭恢复、Office 组件实际渲染，以及 Text / Image / CSV / Binary / Archive / Pdf / Svg / Audio / Font / Office / Folder 的类型识别与文件 URL。
 - 旧壳：`--shortcuts-check` 69/69、`--settings-check` 24/24、`--windows-check` 49/49、`--sigxor-check` 35/35。
 - `make test`：41/41。
-- 发布版单文件 52.3 MB，`--webui-full-check` 101 项 PASS。
+- 发布版单文件 55.6 MB，`--webui-full-check` 104 项 PASS。
 
 ### P5 已知项
 
-- Office 文档仍回退旧预览窗口；结构化 OpenXml / webassets 预览未迁移。
-- 文本 / Hex 只读；CodeMirror、Hex 编辑、Markdown 渲染、文件夹历史 / 小窗模式留待后续。
+- Office、Markdown 渲染、文本 / Hex 编辑、图片缩放、文件夹历史与小窗模式已补齐；CodeMirror 语法高亮尚未接入，文本编辑目前用 textarea。
 - 空格预览的 Explorer 选中项与单窗口预览模式的切换已接好，但“预览覆盖层”不再是无边框浮窗，而是带原生标题栏的主窗口。
+- 旧 `office-preview.html` / `office-preview.js` 仅供旧 WPF 预览回退，不再被 SPA 使用；删除旧 WPF 预览视图时一并删除。
 - P6：删除旧 WPF 预览视图 / 宿主池、旧启动器与工具视图；安装器检测 WebView2 Runtime；切换默认入口并发 2.0.0。
 
 ---
@@ -717,5 +717,5 @@ P3 完成监控、开发环境与熔岩环境；P4 完成剪贴板路由。至�
 
 - 默认入口已切到 Vue 单页壳；`--legacy-shell` / `DEVENV_SHELL=legacy` 回退旧 WPF 壳，`--webui` / `web` 仍可显式强制。
 - WebView2 缺失时，`WebShellWindow` 的原生错误面板提供「安装 WebView2」按钮；NSIS 安装器在 `.onInit` 检测 WebView2 Runtime，缺失时提示并打开下载页，安装继续。
-- 旧 WPF 启动器、21 个工具视图 / ViewModel、旧设置 / 关于 / 剪贴板壳与旧预览视图暂未删除：Office 文档仍回退旧预览窗口，删除前需要先完成 Office 预览或接受功能回退。
-- 2.0.0 版本号与旧 UI 删除留到最终发版批次；当前 `--webui-full-check` 101 项 PASS，发布版自检通过。
+- Office 文档已改为 SPA 内的 `@vue-office` 组件，Markdown 渲染、文本 / Hex 编辑、图片缩放、文件夹历史与小窗模式也已补齐；旧 WPF 启动器、21 个工具视图 / ViewModel、旧设置 / 关于 / 剪贴板壳与旧预览视图暂未删除，仅作为 `--legacy-shell` 与不支持格式的回退。
+- 2.0.0 版本号与旧 UI 删除留到最终发版批次；当前 `--webui-full-check` 104 项 PASS，发布版自检通过。

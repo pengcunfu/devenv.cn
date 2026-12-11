@@ -644,6 +644,22 @@ export interface Api {
   'preview.close': { params: void; result: OperationResult }
   'preview.openLegacy': { params: { path: string }; result: OperationResult }
   'preview.load': { params: { path: string }; result: PreviewData }
+  'preview.markdown': {
+    params: { path: string }
+    result: { ok: boolean; html?: string; encoding?: string | null; truncated?: boolean; notice?: string | null; error?: string }
+  }
+  'preview.saveText': {
+    params: { path: string; text: string }
+    result: { ok: boolean; message?: string; size?: number; error?: string }
+  }
+  'preview.saveHex': {
+    params: { path: string; hex: string }
+    result: { ok: boolean; message?: string; size?: number; error?: string }
+  }
+  'preview.toggleSmall': {
+    params: void
+    result: { ok: boolean; small: boolean }
+  }
   'arp.settings': {
     params: { autoStart: boolean; autoRepair: boolean; notify: boolean; intervalSeconds: number }
     result: OperationResult
@@ -1182,6 +1198,7 @@ export interface PreviewData {
   text: string | null
   encoding: string | null
   hexText: string | null
+  hex: string | null
   truncated: boolean
   notice: string | null
   entries: PreviewEntry[] | null

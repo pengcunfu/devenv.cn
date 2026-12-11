@@ -6,12 +6,17 @@
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-11
+
 ### Added
-- Vue 单页壳 P0（开发开关 `--webui` / `DEVENV_SHELL=web`）：主窗口改为单个 WebView2 承载 Vue 3 + Element Plus 单页，顶部菜单、工作区工具栏、设置、关于与工具占位页走 SPA 路由；通过进程内 WebMessage JSON-RPC 调用 `DevEnv.Core`，不恢复 HTTP API；`webui/dist` 嵌入 exe 后按内容指纹解压，`files.local` 支持授权文件与 Range；翻译窗继续使用第二个 WebView2 并共用共享 Environment；新增 `--webui-check` 自检与 `make webui` 构建入口。旧 WPF 壳仍为默认入口，未迁移工具从 SPA 回退到旧工具窗
+- Vue 单页壳 P0（开发开关 `--webui` / `DEVENV_SHELL=web`）：主窗口改为单个 WebView2 承载 Vue 3 + Element Plus 单页，顶部菜单、工作区工具栏、设置、关于与工具占位页走 SPA 路由；通过进程内 WebMessage JSON-RPC 调用 `DevEnv.Core`，不恢复 HTTP API；`webui/dist` 嵌入 exe 后按内容指纹解压，`files.local` 支持授权文件与 Range；翻译窗继续使用第二个 WebView2 并共用共享 Environment；新增 `--webui-check` 自检与 `make webui` 构建入口。当时旧 WPF 壳仍为默认入口，未迁移工具从 SPA 回退到旧工具窗；后续版本已切到 Vue 壳
 - Vue 单页壳 P1：设置改为 Vue 四页签（常规 / 快捷键 / 语音与截屏 / 服务与模型），主设置、文件预览设置、SigXor 设置都可读写；快捷键录制改用宿主临时低级键盘钩子 `HotkeyCaptureService`，录制期间挂起全局热键，结果只更新正在录制的输入框；语音服务启停、SenseVoice/OCR 模型下载/删除/迁移、Office/OCR/语音组件安装/删除/打开目录都接入 bridge，后台任务用进度事件回报；关于页增加检查更新、官网/文档/日志目录入口；新增 `--webui-full-check`（初始化 SigXor 并用 SendInput 注入组合键验证录制）
 - Vue 单页壳 P2：12 个表格 / 表单型工具迁到 SPA 路由（JSON、编码工具箱、正则测试、文本对比、哈希、颜色、系统信息、启动项、C 盘清理、Hosts、批量重命名、图像格式转换），工具菜单由 `catalog.get` 的 `action=route` 直接进入 Vue，未迁移工具继续回退旧窗；新增文件对话框、剪贴板、提权重启 bridge，C 盘清理用扫描 / 进度 / 完成事件，批量重命名预览后整体校验再落盘；工具页按路由懒加载；文件解锁/粉碎接入 Restart Manager 与多遍覆盖进度，右键菜单管理接入已有菜单启用/禁用/删除、自定义项与 Win11 菜单形态
 - Vue 单页壳 P3/P4：进程/服务/网络/端口/测速、断网修复、ARP 防护全部迁到 SPA；开发环境与熔岩环境改为 `#/devenv` / `#/lava` 工作区；剪贴板改为 `#/clipboard`，web 模式下快捷键 / 托盘直接打开 SPA；新增监控快照、网络修复、ARP、熔岩、开发环境 bridge 方法与后台事件
-- Vue 单页壳 P5：空格预览 / 文件关联复用主窗口进入 `#/preview`，支持文本、代码、图片、SVG、PDF、音频、视频、字体、CSV、Markdown、网页、压缩包、二进制与文件夹；Office 文档暂回退旧预览窗口；新增 `preview.*` bridge 与文件预览自检
+- Vue 单页壳 P5：空格预览 / 文件关联复用主窗口进入 `#/preview`，支持文本、代码、图片、SVG、PDF、音频、视频、字体、CSV、Markdown、网页、压缩包、二进制与文件夹；Office 文档改用 Vue 组件 `@vue-office/docx` / `@vue-office/excel` / `@vue-office/pptx` 在 SPA 内渲染，不再回退旧预览窗口；新增 `preview.*` bridge 与文件预览自检
+- 文件预览补齐编辑与浏览能力：文本 / Markdown 源码 / 小于 64 KB 的二进制可直接编辑，保存走 `AtomicFile` 并保留原编码与 BOM；Markdown 默认源码、按需 Markdig 渲染；图片支持滚轮缩放、拖动与适应窗口；文件夹支持后退 / 前进 / 上级；标题栏「小窗」保存几何后置顶缩到鼠标所在屏右上角，「还原」恢复
+- 修复 `files.local` 在没有 `Range` 请求头时调用 `GetHeader` 抛 `COMException`、导致文档与图片返回 404：改为容错读取，无 Range 时返回完整文件
+- 预览页按路由懒加载，Office 渲染库单独分包，避免把约 3.4 MB 的预览依赖放进主包
 - 默认入口切到 Vue 单页壳：`--legacy-shell` / `DEVENV_SHELL=legacy` 回退旧 WPF 壳；WebView2 缺失时主窗口显示原生错误面板并提供安装入口，NSIS 安装器检测 WebView2 Runtime（缺失时提示下载，安装继续）
 
 ## [1.4.2] - 2026-12-11

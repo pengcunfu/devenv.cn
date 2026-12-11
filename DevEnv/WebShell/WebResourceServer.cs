@@ -105,7 +105,16 @@ internal sealed class WebResourceServer : IDisposable
             FileStream stream = new(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             long length = stream.Length;
             string contentType = GuessContentType(full);
-            string? range = e.Request.Headers.GetHeader("Range");
+            // 没有 Range 头时 GetHeader 会抛 COMException（0x80070490），不能直接取。
+            string? range = null;
+            try
+            {
+                range = e.Request.Headers.GetHeader("Range");
+            }
+            catch
+            {
+                // 无 Range 头
+            }
             bool ranged = TryParseRange(range, length, out long start, out long end);
 
             if (ranged)
