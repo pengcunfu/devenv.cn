@@ -29,6 +29,9 @@ public sealed class UpdateService
     // 检查更新后的"后台恢复暂存"与用户点击下载可能同时解压同一目录，必须串行化。
     private readonly object _stagingGate = new();
 
+    // 下载任务先等恢复任务结束，避免一边校验 / 解压、一边覆盖 payload.zip。
+    private volatile Task? _restoreTask;
+
     public bool CanUpdate => CanSelfUpdate();
 
     public bool HasBackup
@@ -110,6 +113,11 @@ public sealed class UpdateService
         {
             try
             {
+                // 恢复任务可能正在校验 / 解压同一个 payload.zip，先等它结束再下载。
+                Task? restore = _restoreTask;
+                if (restore is not null)
+                    await restore.ConfigureAwait(false);
+
                 Directory.CreateDirectory(directory);
                 string zipPath = UpdateStaging.PayloadPath(directory);
 
@@ -299,7 +307,7 @@ public sealed class UpdateService
             return;
 
         Log($"发现已下载的更新包，尝试复用：{zipPath}");
-        _ = Task.Run(async () =>
+        _restoreTask = Task.Run(async () =>
         {
             try
             {
@@ -311,6 +319,9 @@ public sealed class UpdateService
                         .MatchesSha256Async(zipPath, manifest.Sha256)
                         .ConfigureAwait(false))
                 {
+                    // 校验失败时若用户刚好点了下载，别把正在下载的包删掉。
+                    if (_downloading)
+                        return;
                     Log("已下载的更新包校验失败，等待重新下载");
                     TryDeleteFile(zipPath);
                     return;

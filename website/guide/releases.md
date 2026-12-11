@@ -3,11 +3,11 @@
 燧岚开发盒子通过 [GitHub Releases](https://github.com/pengcunfu/devenv.cn/releases) 以 **便携 zip + 自研自更新** 分发 Windows 64 位版本。
 
 ::: tip 最新版本下载
-当前版本 **v1.4.1**，仓库已公开。
+当前版本 **v1.4.2**，仓库已公开。
 
 - 最新版下载页：[github.com/pengcunfu/devenv.cn/releases/latest](https://github.com/pengcunfu/devenv.cn/releases/latest)
-- v1.4.1 安装程序直达：[DevEnv-1.4.1-win-x64-setup.exe](https://github.com/pengcunfu/devenv.cn/releases/download/v1.4.1/DevEnv-1.4.1-win-x64-setup.exe)
-- v1.4.1 便携包直达：[DevEnv-1.4.1-win-x64.zip](https://github.com/pengcunfu/devenv.cn/releases/download/v1.4.1/DevEnv-1.4.1-win-x64.zip)
+- v1.4.2 安装程序直达：[DevEnv-1.4.2-win-x64-setup.exe](https://github.com/pengcunfu/devenv.cn/releases/download/v1.4.2/DevEnv-1.4.2-win-x64-setup.exe)
+- v1.4.2 便携包直达：[DevEnv-1.4.2-win-x64.zip](https://github.com/pengcunfu/devenv.cn/releases/download/v1.4.2/DevEnv-1.4.2-win-x64.zip)
 :::
 
 ## 用户：如何安装与更新
@@ -65,14 +65,14 @@ Git 标签格式为 **`v` + 上述版本号**（例如 `v1.3.0`）。Release 工
 
 ### 1. 更新版本与日志
 
-1. 将 `VERSION` 改为新版本号（如 `1.4.1`）
+1. 将 `VERSION` 改为新版本号（如 `1.4.2`）
 2. 同步 `DevEnv/DevEnv.csproj` 中所有版本属性（`AssemblyVersion` / `FileVersion` 一般为 `X.Y.Z.0`）
-3. 在 `CHANGELOG.md` 增加 `## [1.4.1] - 日期` 并写好变更说明
+3. 在 `CHANGELOG.md` 增加 `## [1.4.2] - 日期` 并写好变更说明
 
 ### 2. 本地校验（推荐）
 
 ```powershell
-.\scripts\verify-version.ps1 -Tag v1.4.1
+.\scripts\verify-version.ps1 -Tag v1.4.2
 ```
 
 ### 3. 本地打包（可选）
@@ -87,10 +87,10 @@ make package
 
 ```bash
 git add VERSION DevEnv/DevEnv.csproj CHANGELOG.md
-git commit -m "杂项: 版本号升至 1.4.1"
-git tag v1.4.1
+git commit -m "杂项: 版本号升至 1.4.2"
+git tag v1.4.2
 git push origin master
-git push origin v1.4.1
+git push origin v1.4.2
 ```
 
 推送以 `v` 开头的标签（`v*.*.*`）会触发 [release.yml](https://github.com/pengcunfu/devenv.cn/blob/master/.github/workflows/release.yml)：
@@ -103,7 +103,7 @@ git push origin v1.4.1
 
 ### 5. 手动触发（可选）
 
-Actions → **Release** → **Run workflow**，输入标签如 `v1.4.1`（须与当前 `VERSION` 文件一致）。
+Actions → **Release** → **Run workflow**，输入标签如 `v1.4.2`（须与当前 `VERSION` 文件一致）。
 
 ::: warning
 手动发版前请先提交版本号与 CHANGELOG 的修改；工作流不会自动改版本文件。

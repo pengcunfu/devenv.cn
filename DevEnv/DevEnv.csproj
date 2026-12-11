@@ -14,10 +14,10 @@
          曾用过 Fireneb DevEnv.exe，自更新无法跨文件名替换，Fireneb DevEnv 用户需要一次性下载迁移。
          用户数据目录仍是 文档\FNSoftware\DevEnv（见 DevEnv.Core.AppPaths），不要跟着改。 -->
     <AssemblyName>燧岚开发盒子</AssemblyName>
-    <Version>1.4.1</Version>
-    <AssemblyVersion>1.4.1.0</AssemblyVersion>
-    <FileVersion>1.4.1.0</FileVersion>
-    <InformationalVersion>1.4.1</InformationalVersion>
+    <Version>1.4.2</Version>
+    <AssemblyVersion>1.4.2.0</AssemblyVersion>
+    <FileVersion>1.4.2.0</FileVersion>
+    <InformationalVersion>1.4.2</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>燧岚开发盒子</Product>
     <Company>燧岚</Company>
