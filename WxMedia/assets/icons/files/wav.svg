@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="WxMusic audio file">
+  <defs>
+    <clipPath id="docclip">
+      <rect x="44" y="14" width="168" height="228" rx="14"/>
+    </clipPath>
+  </defs>
+  <rect x="44" y="14" width="168" height="228" rx="14" fill="#FFFFFF" stroke="#D0D0D0" stroke-width="3"/>
+  <path d="M164 14 L212 62 L164 62 Z" fill="#DCDCDC" stroke="#C8C8C8" stroke-width="2"/>
+  <path d="M112 71 L112 122 L154 96 Z" fill="#0F7B6C"/>
+  <g clip-path="url(#docclip)">
+    <rect x="44" y="174" width="168" height="68" fill="#0F7B6C"/>
+  </g>
+  <text x="128" y="215" text-anchor="middle" font-family="Segoe UI, Microsoft YaHei UI, sans-serif" font-size="28" font-weight="700" fill="#FFFFFF">WAV</text>
+</svg>

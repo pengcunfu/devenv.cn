@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="WxVideo">
+  <rect x="10" y="10" width="236" height="236" rx="52" fill="#0067C0"/>
+  <rect x="56" y="72" width="144" height="102" rx="14" fill="none" stroke="#FFFFFF" stroke-width="12"/>
+  <path d="M102 92 L102 154 L158 123 Z" fill="#FFFFFF"/>
+</svg>

@@ -1,0 +1,13 @@
+// WxMusic icon resources.
+// Keep the numeric order: 1=app, 2=MP3, 3=WAV, 4=FLAC, 5=M4A, 6=AAC, 7=WMA, 8=OGG, 9=audio.
+// Include from app.rc with: #include "../assets/icons/icons.rc"
+
+1 ICON "app/wxmusic.ico"
+2 ICON "files/mp3.ico"
+3 ICON "files/wav.ico"
+4 ICON "files/flac.ico"
+5 ICON "files/m4a.ico"
+6 ICON "files/aac.ico"
+7 ICON "files/wma.ico"
+8 ICON "files/ogg.ico"
+9 ICON "files/audio.ico"

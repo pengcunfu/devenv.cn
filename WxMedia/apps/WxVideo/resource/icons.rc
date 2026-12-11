@@ -1,0 +1,8 @@
+// Icon resource IDs must match resource.h and register-file-associations.ps1.
+// 1=app, 2=mp4/m4v, 3=mov, 4=avi, 5=wmv, 6=mkv
+1 ICON "../../../assets/icons/video/wxvideo.ico"
+2 ICON "../../../assets/icons/video/mp4.ico"
+3 ICON "../../../assets/icons/video/mov.ico"
+4 ICON "../../../assets/icons/video/avi.ico"
+5 ICON "../../../assets/icons/video/wmv.ico"
+6 ICON "../../../assets/icons/video/mkv.ico"

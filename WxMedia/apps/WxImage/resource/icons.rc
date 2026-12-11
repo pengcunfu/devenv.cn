@@ -1,0 +1,11 @@
+// Icon resource IDs must match resource.h and ImageViewerWindow.cpp.
+// Paths are relative to this .rc file.
+
+1 ICON "../../../assets/icons/image/wximage.ico"
+2 ICON "../../../assets/icons/image/jpg.ico"
+3 ICON "../../../assets/icons/image/png.ico"
+4 ICON "../../../assets/icons/image/gif.ico"
+5 ICON "../../../assets/icons/image/bmp.ico"
+6 ICON "../../../assets/icons/image/webp.ico"
+7 ICON "../../../assets/icons/image/tif.ico"
+8 ICON "../../../assets/icons/image/ico.ico"
