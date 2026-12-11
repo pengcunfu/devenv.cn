@@ -6,6 +6,16 @@
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-11
+
+### Added
+- Windows 安装程序：新增 `scripts/installer.nsi`，发布产物增加 `DevEnv-<ver>-win-x64-setup.exe`。安装到 `%LOCALAPPDATA%\Programs\DevEnv`，无需管理员权限，内置自更新仍可替换程序文件；包含开始菜单快捷方式、可选桌面快捷方式、卸载入口与 HKCU 卸载信息；安装前关闭正在运行的实例，检测 64 位系统与 .NET 10 Desktop Runtime（缺失时可打开下载页）；卸载默认保留用户配置与数据，也可选择一并删除
+- 打包与发布：`scripts/package-release.ps1` 增加 NSIS 构建步骤与安装程序 SHA256；GitHub Actions 增加 NSIS 检测与安装，Release 资产和手动触发的 artifact 都包含安装程序；`make package` 同步生成安装程序
+- 文档：快速开始、版本发布与 README 增加安装版下载与安装说明，便携 zip 继续提供
+
+### Changed
+- 当前版本更新为 1.3.1，最新版链接同时提供安装程序与便携包
+
 ## [1.3.0] - 2026-12-11
 
 ### Fixed
@@ -317,7 +327,8 @@
 - VitePress 在线文档与 GitHub Pages 部署
 - MIT 开源协议
 
-[Unreleased]: https://github.com/pengcunfu/devenv.cn/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/pengcunfu/devenv.cn/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/pengcunfu/devenv.cn/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/pengcunfu/devenv.cn/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/pengcunfu/devenv.cn/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/pengcunfu/devenv.cn/compare/v1.0.0...v1.1.0

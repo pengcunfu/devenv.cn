@@ -126,7 +126,20 @@ jobs:
       - name: Run tests
         run: dotnet test DevEnv.Tests/DevEnv.Tests.csproj -c Release --nologo
 
-      # 便携发布：瘦身单文件 exe（含嵌入图标 / 配置 / 7zr）+ 3 个组件 zip + latest.json/components.json。
+      # 安装程序由 NSIS 生成。windows-latest 通常自带 NSIS，缺失时用 Chocolatey 安装。
+      - name: Ensure NSIS
+        shell: pwsh
+        run: |
+          if (Get-Command makensis -ErrorAction SilentlyContinue) { exit 0 }
+          $candidates = @(
+            "$env:ProgramFiles\NSIS\makensis.exe",
+            "${env:ProgramFiles(x86)}\NSIS\makensis.exe"
+          )
+          if ($candidates | Where-Object { Test-Path $_ } | Select-Object -First 1) { exit 0 }
+          choco install nsis -y --no-progress
+          if ($LASTEXITCODE -ne 0) { throw "choco install nsis failed" }
+
+      # 便携发布：瘦身单文件 exe（含嵌入图标 / 配置 / 7zr）+ 3 个组件 zip + 安装程序 + latest.json/components.json。
       # package-release.ps1 内部会再跑一次完整发布到 staging，用于提取组件运行时资产。
       - name: Package portable release
         shell: pwsh
@@ -146,6 +159,8 @@ jobs:
           $expected = @(
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}.zip",
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}.zip.sha256",
+            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe",
+            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe.sha256",
             "$releaseDir/latest.json",
             "$releaseDir/components.json",
             "$releaseDir/DevEnv-component-office-$version.zip",
@@ -166,6 +181,14 @@ jobs:
           $exeMb = [math]::Round((Get-Item $exe).Length / 1MB, 2)
           if ($exeMb -ge 70) { throw "瘦身 exe 仍然过大: $exeMb MB（目标 < 60 MB）" }
           Write-Host "✓ $assemblyName.exe ProductVersion: $($info.ProductVersion), $exeMb MB"
+
+          $setup = Join-Path $releaseDir "DevEnv-$version-${{ env.RUNTIME }}-setup.exe"
+          $setupInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($setup)
+          if ($setupInfo.ProductVersion -notlike "$version*") {
+            throw "安装程序 ProductVersion 为 '$($setupInfo.ProductVersion)'，期望 '$version'"
+          }
+          $setupMb = [math]::Round((Get-Item $setup).Length / 1MB, 2)
+          Write-Host "✓ setup ProductVersion: $($setupInfo.ProductVersion), $setupMb MB"
 
           $manifest = Get-Content "$releaseDir/latest.json" -Raw | ConvertFrom-Json
           if ($manifest.version -ne $version -or -not $manifest.url -or -not $manifest.sha256) {
@@ -207,6 +230,8 @@ jobs:
           $assets = @(
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}.zip",
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}.zip.sha256",
+            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe",
+            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe.sha256",
             "$releaseDir/latest.json",
             "$releaseDir/components.json"
           )
@@ -227,6 +252,7 @@ jobs:
           name: ${{ env.ARTIFACT_NAME }}-${{ steps.version.outputs.semver }}
           path: |
             artifacts/release/*.zip
+            artifacts/release/*.exe
             artifacts/release/*.sha256
             artifacts/release/latest.json
             artifacts/release/components.json

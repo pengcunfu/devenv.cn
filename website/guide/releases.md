@@ -3,15 +3,27 @@
 DevEnv 通过 [GitHub Releases](https://github.com/pengcunfu/devenv.cn/releases) 以 **便携 zip + 自研自更新** 分发 Windows 64 位版本。
 
 ::: tip 最新版本下载
-当前版本 **v1.3.0**，仓库已公开。
+当前版本 **v1.3.1**，仓库已公开。
 
 - 最新版下载页：[github.com/pengcunfu/devenv.cn/releases/latest](https://github.com/pengcunfu/devenv.cn/releases/latest)
-- v1.3.0 便携包直达：[DevEnv-1.3.0-win-x64.zip](https://github.com/pengcunfu/devenv.cn/releases/download/v1.3.0/DevEnv-1.3.0-win-x64.zip)
+- v1.3.1 安装程序直达：[DevEnv-1.3.1-win-x64-setup.exe](https://github.com/pengcunfu/devenv.cn/releases/download/v1.3.1/DevEnv-1.3.1-win-x64-setup.exe)
+- v1.3.1 便携包直达：[DevEnv-1.3.1-win-x64.zip](https://github.com/pengcunfu/devenv.cn/releases/download/v1.3.1/DevEnv-1.3.1-win-x64.zip)
 :::
 
 ## 用户：如何安装与更新
 
 ### 首次安装
+
+**安装版（推荐）**
+
+1. 打开 [Releases](https://github.com/pengcunfu/devenv.cn/releases)
+2. 下载 `DevEnv-<ver>-win-x64-setup.exe` 并运行
+3. 按向导安装到当前用户目录（`%LOCALAPPDATA%\Programs\DevEnv`），无需管理员权限；可选择创建桌面快捷方式
+4. 从开始菜单或桌面快捷方式启动 `燧岚开发盒子`
+
+安装程序会检测 .NET 10 Desktop Runtime，缺失时可一键打开下载页；卸载时默认保留 `文档\FNSoftware` 下的用户数据。
+
+**便携版**
 
 1. 打开 [Releases](https://github.com/pengcunfu/devenv.cn/releases)
 2. 下载 `DevEnv-<ver>-win-x64.zip`
@@ -69,7 +81,7 @@ Git 标签格式为 **`v` + 上述版本号**（例如 `v1.3.0`）。Release 工
 make package
 ```
 
-产物在 `publish/release/`：便携 app zip、3 个组件 zip、`latest.json`、`components.json` 与 SHA256。发布脚本内部先做瘦身单文件发布，再做一次完整发布提取组件运行时文件。
+产物在 `publish/release/`：便携 zip、NSIS 安装程序、3 个组件 zip、`latest.json`、`components.json` 与各自 SHA256。需要 NSIS 3.x（脚本会自动查找 `NSIS_DIR`、`D:\App\Package\NSIS3.11`、Program Files 下的 makensis；也可传 `-NsisDir` 或 `-SkipInstaller`）。发布脚本内部先做瘦身单文件发布，再做一次完整发布提取组件运行时文件。
 
 ### 4. 提交并打标签
 
@@ -103,6 +115,8 @@ Actions → **Release** → **Run workflow**，输入标签如 `v1.3.1`（须与
 
 | 文件 | 说明 |
 |------|------|
+| `DevEnv-<ver>-win-x64-setup.exe` | Windows 安装程序（NSIS，当前用户安装，无需管理员） |
+| `DevEnv-<ver>-win-x64-setup.exe.sha256` | 安装程序 SHA256 |
 | `DevEnv-<ver>-win-x64.zip` | 便携程序包（**exe + NOTICE**，图标 / 配置 / 7zr 已嵌入 exe），解压即用 |
 | `DevEnv-<ver>-win-x64.zip.sha256` | 便携包 SHA256 |
 | `DevEnv-component-office-<ver>.zip` | Office 结构化预览组件 |

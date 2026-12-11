@@ -71,7 +71,7 @@ help:
 	@echo "  make run          Build and run the WPF host (Debug)"
 	@echo "  make test         Run the xunit suite (DevEnv.Tests)"
 	@echo "  make publish      Single-file publish -> $(PUBLISH_DIR)/"
-	@echo "  make package      App zip + component zips + latest.json -> $(RELEASE_DIR)/"
+	@echo "  make package      App zip + NSIS setup + component zips -> $(RELEASE_DIR)/"
 	@echo "  make verify       Check VERSION / DevEnv.csproj / CHANGELOG agree"
 	@echo "  make release      verify, then tag v<VER> and push (starts the CI release)"
 	@echo "  make web          Vite dev server for website/ (npm install on first run)"
@@ -121,8 +121,9 @@ publish:
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1 $(ARGS)
 	@echo "[ok] published -> $(PUBLISH_DIR)"
 
-# Portable release: slim single-file app zip + optional component zips + latest.json.
-# The same script is called by .github/workflows/release.yml; keep the two in sync.
+# Portable release: slim single-file app zip + NSIS installer + optional component
+# zips + latest.json. The same script is called by .github/workflows/release.yml;
+# keep the two in sync. NSIS 3.x is required (pass NSIS_DIR or -NsisDir if needed).
 package:
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 -OutputDir $(RELEASE_DIR)
 	@echo "[ok] release -> $(RELEASE_DIR)"

@@ -13,10 +13,10 @@
     <!-- 程序集名 / 进程名 / 产物名就是产品显示名，产出 燧岚开发盒子.exe。
          用户数据目录仍是 文档\FNSoftware\DevEnv（见 DevEnv.Core.AppPaths），不要跟着改。 -->
     <AssemblyName>燧岚开发盒子</AssemblyName>
-    <Version>1.3.0</Version>
-    <AssemblyVersion>1.3.0.0</AssemblyVersion>
-    <FileVersion>1.3.0.0</FileVersion>
-    <InformationalVersion>1.3.0</InformationalVersion>
+    <Version>1.3.1</Version>
+    <AssemblyVersion>1.3.1.0</AssemblyVersion>
+    <FileVersion>1.3.1.0</FileVersion>
+    <InformationalVersion>1.3.1</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>燧岚开发盒子</Product>
     <Company>FNSoftware</Company>

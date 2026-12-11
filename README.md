@@ -9,11 +9,16 @@ FireNeb 出品的 Windows 开发环境管理工具。产品显示名、程序集
 
 Windows 上的开发环境管理工具：应用与服务集中管理、熔岩绿色版环境、熔岩网页翻译、网络监控、进程监控、服务监控、熔岩剪贴板、文件解锁与粉碎、C 盘清理、正则测试、文本对比、批量重命名、颜色工具、系统信息，以及内嵌的 WxImage 图片查看器、WxMusic 音乐播放器、WxVideo 视频播放器、WxNote 记事本与 WiFi 密码查看器。
 
-**当前版本：1.3.0** · 品牌：[FireNeb](https://fireneb.com) · 开源协议：[Apache License 2.0](LICENSE)
+**当前版本：1.3.1** · 品牌：[FireNeb](https://fireneb.com) · 开源协议：[Apache License 2.0](LICENSE)
 
 ## 下载与更新
 
-从 [Releases](https://github.com/pengcunfu/devenv.cn/releases/latest) 下载 `DevEnv-<ver>-win-x64.zip` 便携包，解压到任意可写目录后运行 `燧岚开发盒子.exe`；目标机需安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)。程序自带自研更新器，可在「设置 → 关于与帮助」检查更新并自动替换重启。Office 结构化预览、OCR 与语音引擎是可选组件，在第一次使用或「设置 → 服务与模型」中按需下载。
+从 [Releases](https://github.com/pengcunfu/devenv.cn/releases/latest) 下载：
+
+- **安装版（推荐）**：`DevEnv-<ver>-win-x64-setup.exe`，安装到当前用户目录（`%LOCALAPPDATA%\Programs\DevEnv`），开始菜单可启动，卸载时默认保留用户数据
+- **便携版**：`DevEnv-<ver>-win-x64.zip`，解压到任意可写目录后运行 `燧岚开发盒子.exe`
+
+目标机需安装 [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)。程序自带自研更新器，可在「设置 → 关于与帮助」检查更新并自动替换重启。Office 结构化预览、OCR 与语音引擎是可选组件，在第一次使用或「设置 → 服务与模型」中按需下载。
 
 ## 文档
 
@@ -49,8 +54,8 @@ make test                 # 服务层单元测试（DevEnv.Tests，Release）
 ## 发版（维护者）
 
 1. 更新 `VERSION`、`DevEnv/DevEnv.csproj`、`CHANGELOG.md`
-2. `git tag v1.3.0 && git push origin v1.3.0`
-3. GitHub Actions 自动构建安装包 / 更新包 / 便携包并创建 Release
+2. `git tag v1.3.1 && git push origin v1.3.1`
+3. GitHub Actions 自动构建便携包、安装程序、组件包与更新清单并创建 Release
 
 详见 [版本发布](https://devenv.cn/guide/releases)。
 
