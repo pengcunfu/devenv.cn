@@ -734,72 +734,99 @@
 
     <!-- ============ 菜单 ============
 
-        MenuItem 模板必须同时承载「标题」与「子菜单」：
-        只放 ContentPresenter 的话，带子项的菜单点开是空的。
+        外观对齐 Windows 11 原生菜单（Flyout）：
+        - 菜单栏没有独立底色（透明），条目高 32 DIP，悬停是内缩的圆角浅色高亮；
+        - 弹出层圆角 8、1 像素描边、内边距 4，条目高 30 DIP，悬停高亮同样是圆角块；
+        - 条目带图标位、快捷键（InputGestureText）、勾选标记与子菜单箭头（Segoe MDL2 字形）。
+        旧的窄行高 + 细线箭头 + 无图标列的紧凑自绘样式已移除，不要再加回来。
 
-        顶栏项与子菜单项用两套模板，因为弹出方向不同：
-        顶栏向下（Bottom），子菜单向右（Right）——Windows 的级联习惯。
-        Menu.ItemContainerStyle 只作用于菜单栏的直接子项，
-        子菜单里的项与右键菜单项仍走隐式样式。
+        MenuItem 模板必须同时承载「标题」与「子菜单」，
+        只有 ContentPresenter 的话弹出的子菜单是空的。
+
+        弹层方向随 Role 切换：菜单栏顶层项（TopLevelHeader / TopLevelItem）向下展开，
+        二级与右键菜单（SubmenuHeader / SubmenuItem）向右展开，
+        顶层项的箭头也被收起（原生菜单栏没有小箭头）。
+
+        颜色一律走 Menu* 主题 key，Palette.Light / Palette.Dark 与 Launcher.Light / Launcher.Dark
+        都定义了同名 key：启动器在窗口级合并 Launcher.*，菜单跟随 Windows 系统应用模式；
+        工具窗仍跟随 DevEnv 自己的深浅色设置。
     -->
 
     <Style TargetType="Menu">
-        <Setter Property="Background" Value="{DynamicResource ChromeBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{DynamicResource MenuForegroundBrush}" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Padding" Value="2,0" />
+        <Setter Property="Padding" Value="4,0" />
         <!--
-            本程序把 Alt 用作全局键（左 Alt 启动器、右 Alt 语音键）。WPF 的「主菜单」
-            会在单独按一下 Alt 抬起时进入菜单模式，把键盘焦点从编辑框移到菜单栏，
-            之后输入的字符被菜单当成访问键吞掉。关掉主菜单激活即可避免抢焦点，
-            Alt + 字母的访问键（如 Alt+T 打开「工具」）仍然照常可用。
+            设置 IsMainMenu=False：WPF 的「主菜单」模式会在单独按一下 Alt 抬起时进入菜单模式，
+            把键盘焦点从编辑框移到菜单栏，之后输入的字符会被当成访问键吞掉。
+            Alt + 字母 的访问键不受影响（如 Alt+T 打开「工具」），保留主菜单模式即可看到差异。
         -->
         <Setter Property="IsMainMenu" Value="False" />
     </Style>
 
-    <!-- 子菜单项 / 右键菜单项（隐式样式） -->
+    <!-- 子菜单项 / 右键菜单项 -->
     <Style TargetType="MenuItem">
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource MenuForegroundBrush}" />
         <Setter Property="FontSize" Value="12" />
-        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="MinHeight" Value="30" />
+        <Setter Property="Padding" Value="10,0" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="MenuItem">
                     <Border x:Name="Bd"
                             Background="Transparent"
-                            CornerRadius="3"
-                            Padding="{TemplateBinding Padding}">
-                        <Grid>
+                            CornerRadius="4"
+                            SnapsToDevicePixels="True">
+                        <Grid Margin="{TemplateBinding Padding}">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <ContentPresenter Grid.Column="0"
+                            <TextBlock x:Name="CheckGlyph"
+                                       Grid.Column="0"
+                                       Margin="0,0,8,0"
+                                       VerticalAlignment="Center"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="11"
+                                       Foreground="{DynamicResource MenuForegroundBrush}"
+                                       Text="&#xE73E;"
+                                       Visibility="Collapsed" />
+                            <ContentPresenter Grid.Column="1"
                                               ContentSource="Header"
                                               RecognizesAccessKey="True"
                                               VerticalAlignment="Center" />
-                            <Path x:Name="Arrow"
-                                  Grid.Column="1"
-                                  Margin="10,0,2,0"
-                                  VerticalAlignment="Center"
-                                  Data="M 0,0 L 4,4 L 0,8"
-                                  Stroke="{DynamicResource TextSecondaryBrush}"
-                                  StrokeThickness="1.3"
-                                  Visibility="Collapsed" />
+                            <TextBlock x:Name="GestureText"
+                                       Grid.Column="2"
+                                       Margin="20,0,0,0"
+                                       VerticalAlignment="Center"
+                                       Foreground="{DynamicResource MenuMutedBrush}"
+                                       Text="{TemplateBinding InputGestureText}" />
+                            <TextBlock x:Name="Arrow"
+                                       Grid.Column="3"
+                                       Margin="18,0,0,0"
+                                       VerticalAlignment="Center"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="10"
+                                       Foreground="{DynamicResource MenuMutedBrush}"
+                                       Text="&#xE76C;"
+                                       Visibility="Collapsed" />
                             <Popup x:Name="PART_Popup"
-                                   Grid.Column="1"
                                    Placement="Right"
-                                   VerticalOffset="-4"
+                                   HorizontalOffset="0"
+                                   VerticalOffset="-6"
                                    AllowsTransparency="True"
                                    Focusable="False"
                                    IsOpen="{TemplateBinding IsSubmenuOpen}"
                                    PopupAnimation="None">
-                                <Border Background="{DynamicResource SurfaceBrush}"
-                                        BorderBrush="{DynamicResource CardBorderBrush}"
+                                <Border Background="{DynamicResource MenuPopupBackgroundBrush}"
+                                        BorderBrush="{DynamicResource MenuPopupBorderBrush}"
                                         BorderThickness="1"
-                                        CornerRadius="4"
+                                        CornerRadius="8"
                                         Padding="4">
-                                    <ScrollViewer MaxHeight="480">
+                                    <ScrollViewer MaxHeight="480" VerticalScrollBarVisibility="Auto">
                                         <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
                                     </ScrollViewer>
                                 </Border>
@@ -810,86 +837,49 @@
                         <Trigger Property="HasItems" Value="True">
                             <Setter TargetName="Arrow" Property="Visibility" Value="Visible" />
                         </Trigger>
+                        <Trigger Property="InputGestureText" Value="">
+                            <Setter TargetName="GestureText" Property="Visibility" Value="Collapsed" />
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="CheckGlyph" Property="Visibility" Value="Visible" />
+                        </Trigger>
                         <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource MenuHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsSubmenuOpen" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource MenuHoverBrush}" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
                         </Trigger>
+                        <!-- 菜单栏顶层项：向下展开，并且不显示子菜单箭头（放在最后，覆盖上面的箭头）。 -->
+                        <Trigger Property="Role" Value="TopLevelHeader">
+                            <Setter TargetName="Arrow" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="PART_Popup" Property="Placement" Value="Bottom" />
+                            <Setter TargetName="PART_Popup" Property="VerticalOffset" Value="0" />
+                        </Trigger>
+                        <Trigger Property="Role" Value="TopLevelItem">
+                            <Setter TargetName="Arrow" Property="Visibility" Value="Collapsed" />
+                            <Setter TargetName="PART_Popup" Property="Placement" Value="Bottom" />
+                            <Setter TargetName="PART_Popup" Property="VerticalOffset" Value="0" />
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
-    <!-- 菜单栏顶层的直接子项：向下弹出，不画箭头 -->
-    <Style TargetType="MenuItem" x:Key="TopLevelMenuItemStyle">
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="Padding" Value="9,5" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="MenuItem">
-                    <Border x:Name="Bd"
-                            Background="Transparent"
-                            BorderBrush="Transparent"
-                            BorderThickness="0,0,0,2"
-                            CornerRadius="0"
-                            Padding="{TemplateBinding Padding}">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ContentPresenter Grid.Column="0"
-                                              ContentSource="Header"
-                                              RecognizesAccessKey="True"
-                                              VerticalAlignment="Center" />
-                            <Popup x:Name="PART_Popup"
-                                   Grid.Column="1"
-                                   Placement="Bottom"
-                                   VerticalOffset="-1"
-                                   AllowsTransparency="True"
-                                   Focusable="False"
-                                   IsOpen="{TemplateBinding IsSubmenuOpen}"
-                                   PopupAnimation="None">
-                                <Border Background="{DynamicResource SurfaceBrush}"
-                                        BorderBrush="{DynamicResource CardBorderBrush}"
-                                        BorderThickness="1"
-                                        CornerRadius="4"
-                                        Padding="4">
-                                    <ScrollViewer MaxHeight="480">
-                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" />
-                                    </ScrollViewer>
-                                </Border>
-                            </Popup>
-                        </Grid>
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsHighlighted" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
-                        </Trigger>
-                        <Trigger Property="IsSubmenuOpen" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedBrush}" />
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
-                            <Setter Property="Foreground" Value="{DynamicResource SelectedTextBrush}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+    <!-- 菜单栏顶层项：与子菜单项共用上面的原生度量，只把行高抬到 32 DIP。 -->
+    <Style TargetType="MenuItem"
+           x:Key="TopLevelMenuItemStyle"
+           BasedOn="{StaticResource {x:Type MenuItem}}">
+        <Setter Property="MinHeight" Value="32" />
     </Style>
 
     <Style TargetType="Separator">
-        <Setter Property="Background" Value="{DynamicResource CardBorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource MenuSeparatorBrush}" />
         <Setter Property="Height" Value="1" />
-        <Setter Property="Margin" Value="8,4" />
+        <Setter Property="Margin" Value="10,4" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Separator">
@@ -902,16 +892,16 @@
     </Style>
 
     <Style TargetType="ContextMenu">
-        <Setter Property="Background" Value="{DynamicResource SurfaceBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Background" Value="{DynamicResource MenuPopupBackgroundBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource MenuForegroundBrush}" />
+        <Setter Property="FontSize" Value="12" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
                     <Border Background="{TemplateBinding Background}"
-                            BorderBrush="{DynamicResource CardBorderBrush}"
+                            BorderBrush="{DynamicResource MenuPopupBorderBrush}"
                             BorderThickness="1"
-                            CornerRadius="4"
+                            CornerRadius="8"
                             Padding="4">
                         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle" />
                     </Border>

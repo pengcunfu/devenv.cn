@@ -45,4 +45,11 @@
     <SolidColorBrush x:Key="SelectedBrush" Color="{StaticResource AccentColor}" Opacity="0.12" />
     <SolidColorBrush x:Key="SelectedTextBrush" Color="{StaticResource AccentColor}" />
 
+    <!-- 菜单：Windows 11 原生观感（Controls.xaml 的菜单模板只引用下面这几个 key） -->
+    <SolidColorBrush x:Key="MenuForegroundBrush" Color="{StaticResource TextPrimaryColor}" />
+    <SolidColorBrush x:Key="MenuMutedBrush" Color="{StaticResource TextMutedColor}" />
+    <SolidColorBrush x:Key="MenuPopupBackgroundBrush" Color="{StaticResource SurfaceColor}" />
+    <SolidColorBrush x:Key="MenuPopupBorderBrush" Color="{StaticResource CardBorderColor}" />
+    <SolidColorBrush x:Key="MenuHoverBrush" Color="{StaticResource HoverColor}" />
+    <SolidColorBrush x:Key="MenuSeparatorBrush" Color="{StaticResource CardBorderColor}" />
 </ResourceDictionary>

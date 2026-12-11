@@ -44,4 +44,11 @@
     <!-- 内置工具彩色图标里的白色字形：两套主题都保持白色，保证与品牌底色对比 -->
     <SolidColorBrush x:Key="LauncherBadgeGlyphBrush" Color="#FFFFFFFF" />
 
+    <!-- 菜单：Windows 11 原生观感（Controls.xaml 的菜单模板只引用下面这几个 key） -->
+    <SolidColorBrush x:Key="MenuForegroundBrush" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="MenuMutedBrush" Color="#99FFFFFF" />
+    <SolidColorBrush x:Key="MenuPopupBackgroundBrush" Color="#FF2C2C2C" />
+    <SolidColorBrush x:Key="MenuPopupBorderBrush" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="MenuHoverBrush" Color="#FF3A3A3A" />
+    <SolidColorBrush x:Key="MenuSeparatorBrush" Color="#26FFFFFF" />
 </ResourceDictionary>
