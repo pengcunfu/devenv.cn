@@ -7,6 +7,10 @@
 ## [Unreleased]
 
 ### Fixed
+- 修复 Win11 多标签资源管理器空格预览总是预览第一个标签页：同一顶层窗口的多个标签页在 Shell.Application 集合里是多个对象、HWND 相同，原来取第一个匹配项；现在按 z 序找到当前标签页的 `ShellTabWindowClass` 宿主，再用 `IShellBrowser.GetWindow` 匹配到对应标签页读取选中项，活动标签页没有选中项时不会再误用其它标签页的选择
+- 修复文件夹预览内容区显示 `DevEnv.Host.SigXor.ViewModels.FolderContentViewModel` 类名而不是文件管理器：`ShellPreviewWindow` 缺少 `FolderContentViewModel` 的 `DataTemplate`，现补上并加入 `--sigxor-smoke` 断言
+- 修复截屏时本程序自己的窗口被隐藏：原来每次截屏都会隐藏设置 / 预览 / 更新窗，导致想截取预览内容时只拍到桌面；现在仅当前台不是本程序窗口时才隐藏，前台就是本程序窗口时按屏幕实际内容截取
+- 修复空格预览偶发失效：预览窗被 Alt+F4 或任务栏菜单真正关闭后，WPF 窗口无法再次 `Show`，之后每次空格都会抛异常且再也打不开，现在关闭时丢弃并重建窗口；被 Win+D / Win+↓ 最小化时先还原再显示；资源管理器忙时 Shell COM 读不到选中项会短暂重试两次，单个 Shell 窗口读取失败也不再中断整个枚举；另加低级键盘钩子看门狗（Windows 在回调超时后会静默卸载 `WH_KEYBOARD_LL`，15 秒内自动重挂），钩子回调异常也不再冒泡
 - 空格预览文件夹修正：路径输入框内容与当前目录解耦，打字时不再改写实际目录；路径框获得焦点时按空格输入不再触发关闭预览；双击列表空白处不再打开当前选中项；预览探针补充文件夹列表、进入子目录、返回上级、打开文件与返回文件夹的回归检查
 - 颜色工具的「同色系色板」不显示颜色：色块 Border 没有内容时测量尺寸为 0，改为固定 44 × 44，确保每格按实际颜色绘制
 - 开发环境服务状态改为按进程实际运行情况判断：进程名留空时从启动命令推断（如 `redis-server.exe`、`bin\postgres`），并按工作目录校验；Redis / PostgreSQL / MySQL 等由外部启动、或本程序重启后仍在运行的进程不再误报「已停止」，停止时也会使用推断出的进程名并限定在工作目录内，避免误杀同名进程
@@ -24,6 +28,7 @@
 - 新增「ARP 防护」工具：入口在启动器顶部「实用工具 → 系统维护 → ARP 防护」，读取本机 IPv4 ARP 表与各适配器网关，按网关基线识别网关 MAC 变化、静态绑定被改写、网关映射到组播 / 空 MAC、同一 MAC 多 IP 等欺骗特征；可把网关或任意受信地址写成静态 ARP 条目（普通权限下经 `--arp-guard-apply` 提权子进程执行），支持检测到变化后自动恢复绑定、局域网 /24 扫描与事件记录；监控随程序启动自动开启（可在窗口内关闭），设置、网关基线与事件保存在 `文档\FNSoftware\DevEnv\ArpGuard\`，并新增 `--arp-guard-check` 自检探针
 
 ### Changed
+- Markdown 与本地网页预览改为**默认源码模式**：打开 `.md` / `.html` 等文件先显示可编辑 / 只读源码，工具条上的「渲染」按钮再切到 WebView2 渲染；Markdown 的 Markdig 渲染也改为切到渲染视图时才执行，打开大文件不再先白跑一次
 - **便携包只剩 `燧岚开发盒子.exe` + `NOTICE`**：应用 / 系统工具图标、熔岩 `software_config.json` / `processes_config.json` / `config.json` / `mirrors_config.json` 模板与 `7zr.exe` 全部编译进 exe（`EmbeddedResource`），新增 `DevEnv.Core.BundledResources` 首次使用解压到 `%LOCALAPPDATA%\DevEnv\BundledResources\{内容指纹}`；`ResourcePaths` / `SystemToolIcons` / 托盘与窗口图标读取改走该目录，发布脚本清掉 `Resources/`、`LICENSE`（全文在 exe 内）与 WebView2 `.xml` 文档，更新器升级成功后清理旧 `Resources/` 残留
 - 主程序产物、程序集名与进程名由 `DevEnv` 改为产品名 **燧岚开发盒子**（产出 `燧岚开发盒子.exe`）：自更新器、提权子进程、组件开发目录判定与发布脚本统一改用新文件名，代码里以 `DevEnv.Core.HostIdentity` 作为唯一常量；启动器主题资源改用与程序集名无关的根路径 Pack URI。用户数据目录、`%LOCALAPPDATA%` 缓存、Release 资产前缀与仓库地址仍为 `DevEnv`。**旧版 `DevEnv.exe` 无法用旧更新器自动跨文件名替换，需要手动下载一次新包**
 - 仓库地址由 `github.com/pengcunfu/DevEnv` 迁移到 `github.com/pengcunfu/devenv.cn`：`UpdateService` 的 `latest.json` 源、`ComponentInstaller` 的 `components.json` 源、`AppInfo.RepositoryUrl`、`DevEnv.csproj` 的 `RepositoryUrl`、关于页与 SigXor 更新窗链接、README、AGENTS.md、官网指南与文档站导航同步更新，发版脚本默认仓库参数一并改为新地址

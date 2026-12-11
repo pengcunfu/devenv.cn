@@ -5,9 +5,9 @@ using DevEnv.Core.SigXor.Markdown;
 namespace DevEnv.Host.SigXor.ViewModels;
 
 /// <summary>
-/// Markdown 双视图状态机：默认渲染（WebView2），可切换源码（复用文本编辑栈）。
+/// Markdown 双视图状态机：默认源码（复用文本编辑栈），可切换渲染（WebView2）。
 /// 源码经 TextContentViewModel 承载，编辑 / 保存 / 编码切换全套复用；
-/// 切回渲染时重新执行 RenderAsync，编辑内容即时可见。
+/// 切到渲染时执行 RenderAsync，编辑内容即时可见。
 /// </summary>
 public sealed partial class MarkdownContentViewModel : ObservableObject, IDisposable
 {
@@ -18,7 +18,6 @@ public sealed partial class MarkdownContentViewModel : ObservableObject, IDispos
         _path = path;
         Source = source;
         CanRender = canRender;
-        if (!canRender) _useRendered = false; // WebView2 运行时缺失：初始即源码模式
     }
 
     /// <summary>源码视图模型（复用文本编辑 / 保存 / 编码栈）。</summary>
@@ -33,9 +32,9 @@ public sealed partial class MarkdownContentViewModel : ObservableObject, IDispos
     [ObservableProperty]
     private string? _html;
 
-    /// <summary>当前是否处于渲染视图。</summary>
+    /// <summary>当前是否处于渲染视图（默认 false：打开先给源码）。</summary>
     [ObservableProperty]
-    private bool _useRendered = true;
+    private bool _useRendered;
 
     /// <summary>渲染失败信息（超限 / 解析异常），非空时提示并可切源码。</summary>
     [ObservableProperty]

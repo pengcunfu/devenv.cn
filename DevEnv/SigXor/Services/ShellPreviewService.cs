@@ -1,6 +1,7 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using DevEnv.Core.SigXor;
@@ -40,7 +41,8 @@ public sealed class ShellPreviewService : IDisposable
         _hotkeyRegistration = router.Register(100, OnKeyPressed, OnKeyReleased);
     }
 
-    public bool IsPreviewVisible => _window is { IsVisible: true };
+    public bool IsPreviewVisible =>
+        _window is { IsVisible: true, WindowState: not WindowState.Minimized };
 
     /// <summary>
     /// 预览窗的空格 / Esc 是否仍该由我们处理：预览窗持有前台，或用户还在资源管理器里
@@ -138,14 +140,23 @@ public sealed class ShellPreviewService : IDisposable
 
     private bool OnKeyReleased(int vkCode) => false;
 
-    private void ShowPreviewFromExplorer(IntPtr foreground, bool toggleIfUnchanged = false)
+    private async void ShowPreviewFromExplorer(IntPtr foreground, bool toggleIfUnchanged = false)
     {
         if (_disposed) return;
 
         bool onDesktop = InputFocusClassifier.IsDesktopClass(GetWindowClassName(foreground));
-        var paths = onDesktop
-            ? _desktopSelection.GetSelectedFiles()
-            : _selection.GetSelectedFiles(foreground);
+        IReadOnlyList<string> paths = ReadSelectedPaths(foreground, onDesktop);
+
+        // Shell.Application 与桌面 ListView 在资源管理器忙（刚切目录、正在关闭窗口、
+        // 选中项刚变化）时偶尔会读不到选中项，表现为按空格没反应。短暂重试两次，
+        // 避免把瞬时失败当成「没有选中」。
+        for (int attempt = 0; paths.Count == 0 && attempt < 2; attempt++)
+        {
+            await Task.Delay(80 * (attempt + 1));
+            if (_disposed) return;
+            paths = ReadSelectedPaths(foreground, onDesktop);
+        }
+
         if (paths.Count == 0)
         {
             if (toggleIfUnchanged && IsPreviewVisible) ClosePreview();
@@ -159,6 +170,20 @@ public sealed class ShellPreviewService : IDisposable
         }
 
         ShowPreviewForPaths(paths);
+    }
+
+    private IReadOnlyList<string> ReadSelectedPaths(IntPtr foreground, bool onDesktop)
+    {
+        try
+        {
+            return onDesktop
+                ? _desktopSelection.GetSelectedFiles()
+                : _selection.GetSelectedFiles(foreground);
+        }
+        catch
+        {
+            return [];
+        }
     }
 
     /// <summary>资源管理器里的选中项是否仍是上一次预览的那一批（用于空格切换关闭）。</summary>
@@ -184,30 +209,58 @@ public sealed class ShellPreviewService : IDisposable
         var files = BuildEntries(paths);
         if (files.Count == 0) return;
 
-        bool wasVisible = _window is { IsVisible: true };
-        _viewModel ??= new ShellPreviewViewModel(_settings, _backup);
-        _window ??= new ShellPreviewWindow { DataContext = _viewModel };
+        bool wasOpen = _window is { IsVisible: true };
+        bool wasVisible = IsPreviewVisible;
+        ShellPreviewWindow window = EnsureWindow();
 
         // 窗口没关时把新文件追加到历史，之前预览过的文件仍可用 ← 返回；
-        // 首次打开则重置历史。
-        if (wasVisible)
-            _viewModel.AppendFiles(files);
+        // 首次打开（或被用户关闭后重建）则重置历史。
+        if (wasOpen)
+            _viewModel!.AppendFiles(files);
         else
-            _viewModel.ResetFiles(files);
+            _viewModel!.ResetFiles(files);
 
         _lastSelectionKey = SelectionKey(files.Select(f => f.FullPath));
 
-        if (!wasVisible)
-        {
-            Host.Infrastructure.CursorScreen.Center(_window);
-            _window.Show();
-            _window.Activate();
-        }
-        else
+        if (wasVisible)
         {
             // 已经打开时只刷新内容，不抢焦点，方便继续在资源管理器里选下一个文件
-            _window.Show();
+            window.Show();
+            return;
         }
+
+        // 被 Win+D / Win+↓ 最小化过时，Center 会先还原为 Normal，否则 Show 出来仍是
+        // 任务栏里的最小化窗口，看起来就像空格预览没反应。
+        Host.Infrastructure.CursorScreen.Center(window);
+        window.Show();
+        window.Activate();
+    }
+
+    /// <summary>
+    /// 取得预览窗。用户可能用 Alt+F4 或任务栏菜单把浮窗真正关闭（而不是 Hide），
+    /// 已关闭的 WPF Window 不能再 Show；这里丢弃旧窗口并重建，避免之后每次空格都抛异常。
+    /// </summary>
+    private ShellPreviewWindow EnsureWindow()
+    {
+        if (_window is not null) return _window;
+
+        _viewModel ??= new ShellPreviewViewModel(_settings, _backup);
+        var window = new ShellPreviewWindow { DataContext = _viewModel };
+        window.Closed += OnWindowClosed;
+        _window = window;
+        return window;
+    }
+
+    private void OnWindowClosed(object? sender, EventArgs e)
+    {
+        if (sender is ShellPreviewWindow window)
+            window.Closed -= OnWindowClosed;
+
+        _window = null;
+        _lastSelectionKey = "";
+
+        if (_disposed) return;
+        try { _viewModel?.DisposeContent(); } catch { /* 关闭路径不能抛 */ }
     }
 
     private static List<FileEntry> BuildEntries(IEnumerable<string> paths)

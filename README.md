@@ -40,7 +40,7 @@ git clone https://github.com/pengcunfu/devenv.cn.git
 cd DevEnv
 
 make build                # 构建整个解决方案（DevEnv.sln，Release）
-make run                  # 编译并运行主程序（Release，增量编译后启动）
+make run                  # 编译并以 Debug 运行主程序（启动前先关闭已在运行的实例）
 make test                 # 服务层单元测试（DevEnv.Tests，Release）
 ```
 

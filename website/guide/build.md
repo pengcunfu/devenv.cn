@@ -16,11 +16,13 @@ cd DevEnv
 
 make build   # 构建整个解决方案，等价于 dotnet build DevEnv.sln -c Release
 
-# 编译并运行主程序（WPF），等价于 dotnet run --project DevEnv/DevEnv.csproj -c Release
+# 编译并运行主程序（WPF），等价于 dotnet run --project DevEnv/DevEnv.csproj -c Debug
 make run
 ```
 
 `make run` 内部调用 `dotnet run`：有改动时增量编译后启动，没有改动时直接启动，因此不必先执行 `make build`。
+
+`make build` 与 `make run` 都会先执行 `scripts/stop-app.ps1`，把正在运行的 `燧岚开发盒子.exe`（含托盘实例）正常关闭再构建，避免输出文件被旧的进程占用；更新器助手进程（命令行含 `--updater`）会被跳过，以免打断升级。
 
 编译产物位于各项目自己的 `bin/`、`obj/` 目录，例如 `DevEnv/bin/Release/net10.0-windows/燧岚开发盒子.exe`、`DevEnv.Core/bin/Release/net10.0-windows/`。`make clean` 会清理各项目产物，并兼容清理旧的仓库根目录 `bin/`、`obj/` 残留。
 

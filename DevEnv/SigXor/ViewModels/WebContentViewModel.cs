@@ -7,8 +7,8 @@ using DevEnv.Host.SigXor.Services;
 namespace DevEnv.Host.SigXor.ViewModels;
 
 /// <summary>
-/// 本地网页双视图状态机：默认 WebView2 渲染（脚本启用，目录映射解析相对引用），
-/// 可切换只读源码（懒加载，首次切换时读取文件）。
+/// 本地网页双视图状态机：默认只读源码（懒加载，首次显示时读取文件），
+/// 可切换到 WebView2 渲染（脚本启用，目录映射解析相对引用）。
 /// </summary>
 public sealed partial class WebContentViewModel : ObservableObject, IDisposable
 {
@@ -21,7 +21,6 @@ public sealed partial class WebContentViewModel : ObservableObject, IDisposable
         CanRender = canRender;
         _backup = backup;
         _settings = settings;
-        if (!canRender) _useRendered = false; // WebView2 运行时缺失：初始即源码模式
     }
 
     public string FilePath { get; }
@@ -32,9 +31,9 @@ public sealed partial class WebContentViewModel : ObservableObject, IDisposable
     /// <summary>只读源码视图模型（懒加载，GetSource 首次调用时创建）。</summary>
     public TextContentViewModel? Source { get; private set; }
 
-    /// <summary>当前是否处于渲染视图。</summary>
+    /// <summary>当前是否处于渲染视图（默认 false：打开先给源码）。</summary>
     [ObservableProperty]
-    private bool _useRendered = true;
+    private bool _useRendered;
 
     /// <summary>渲染失败信息（文件名含保留字符等场景），非空时提示并可切源码。</summary>
     [ObservableProperty]

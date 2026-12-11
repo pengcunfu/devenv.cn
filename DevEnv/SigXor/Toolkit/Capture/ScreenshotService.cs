@@ -132,8 +132,12 @@ public sealed class ScreenshotService : IDisposable
         try
         {
             _virtualBounds = _screens.VirtualBounds;
-            _visibility = WindowVisibilityScope.HideOwnedWindows();
-            if (_visibility.HiddenCount > 0)
+
+            // 待截取的目标就是我们自己的窗口（预览 / 设置在前台）时不要隐藏它们，
+            // 否则用户想截取预览内容，拍到的却只是底下的桌面。
+            if (!IsOwnProcessForeground())
+                _visibility = WindowVisibilityScope.HideOwnedWindows();
+            if (_visibility is { HiddenCount: > 0 })
                 await Task.Delay(150);
 
             if (!_isCapturing) return;
@@ -471,6 +475,16 @@ public sealed class ScreenshotService : IDisposable
 
     private static bool IsDown(int vk) => (GetAsyncKeyState(vk) & 0x8000) != 0;
 
+    /// <summary>前台窗口是否属于本程序（截屏时据此决定要不要隐藏自己的浮窗）。</summary>
+    private static bool IsOwnProcessForeground()
+    {
+        IntPtr foreground = GetForegroundWindow();
+        if (foreground == IntPtr.Zero) return false;
+
+        _ = GetWindowThreadProcessId(foreground, out uint processId);
+        return processId == (uint)Environment.ProcessId;
+    }
+
     public void Dispose()
     {
         if (_disposed) return;
@@ -496,4 +510,10 @@ public sealed class ScreenshotService : IDisposable
 
     [DllImport("user32.dll")]
     private static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
 }

@@ -365,7 +365,7 @@ public partial class PreviewViewModel : ObservableObject
         Content = new OfficeContentViewModel(file.FullPath);
     }
 
-    /// <summary>Markdown：源码复用文本编辑栈，渲染经 Markdig 后由 WebView2 承载。</summary>
+    /// <summary>Markdown：源码复用文本编辑栈（默认视图），切到渲染时再经 Markdig + WebView2。</summary>
     private async Task LoadMarkdownAsync(FileEntry file)
     {
         var loaded = await TryReadTextAsync(file, "Markdown 加载失败");
@@ -374,10 +374,8 @@ public partial class PreviewViewModel : ObservableObject
         var source = new TextContentViewModel(file.FullPath, loaded.Value.text, loaded.Value.encoding, _backup);
         source.FontFamily = _settings.Current.TextFontFamily;
         source.FontSize = PreviewTextZoom.Resolve(_settings.Current.TextFontSize);
-        var vm = new MarkdownContentViewModel(file.FullPath, source, Views.WebViewHostBase.IsRuntimeAvailable());
-        // 先挂上视图，Markdig 与 WebView 附着并行，缩短可感知等待
-        Content = vm;
-        await vm.RenderAsync();
+        // 默认源码视图：渲染在用户切到「渲染」时按需执行，打开大文件不再白跑一次 Markdig
+        Content = new MarkdownContentViewModel(file.FullPath, source, Views.WebViewHostBase.IsRuntimeAvailable());
     }
 
     /// <summary>本地网页：WebView2 目录映射渲染（脚本启用），可切只读源码。</summary>

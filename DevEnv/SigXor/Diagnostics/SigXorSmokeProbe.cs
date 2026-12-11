@@ -66,6 +66,65 @@ public static class SigXorSmokeProbe
 
         // ---- 窗口 ----
         Probe("Views.ShellPreviewWindow", () => new Views.ShellPreviewWindow());
+        // 文件夹预览若缺少 DataTemplate，内容区会退化成 VM 的 ToString（类名），
+        // 用户看到的就是「DevEnv.Host.SigXor.ViewModels.FolderContentViewModel」。
+        Probe("Views.ShellPreviewWindow.FolderTemplate", () =>
+        {
+            var window = new Views.ShellPreviewWindow();
+            var key = new DataTemplateKey(typeof(ViewModels.FolderContentViewModel));
+            if (window.TryFindResource(key) is not DataTemplate)
+                throw new InvalidOperationException("FolderContentViewModel 缺少 DataTemplate");
+        });
+        // 空格预览浮窗：被 Alt+F4 / 任务栏关闭后必须能重建，被最小化后必须能还原，
+        // 否则用户会看到「按空格没反应」。
+        Probe("Services.ShellPreviewService.ReopenAfterCloseAndMinimize", () =>
+        {
+            string path = Path.Combine(Path.GetTempPath(), "sigxor-preview-probe.txt");
+            File.WriteAllText(path, "sigxor preview probe");
+
+            var settings = new Services.SettingsService();
+            using var service = new Services.ShellPreviewService(
+                settings,
+                new Services.BackupService(settings),
+                Dispatcher.CurrentDispatcher,
+                new Services.GlobalHotkeyRouter());
+            try
+            {
+                service.ShowPreviewForPaths([path]);
+
+                Views.ShellPreviewWindow? VisibleWindow()
+                {
+                    return Application.Current?.Windows
+                        .OfType<Views.ShellPreviewWindow>()
+                        .LastOrDefault(w => w.IsVisible);
+                }
+
+                if (VisibleWindow() is not { } first)
+                    throw new InvalidOperationException("预览窗未显示");
+
+                // 模拟 Alt+F4 / 任务栏「关闭窗口」：已关闭的 Window 不能再次 Show
+                first.Close();
+                if (service.IsPreviewVisible)
+                    throw new InvalidOperationException("关闭后仍被视为可见");
+
+                service.ShowPreviewForPaths([path]);
+                if (!service.IsPreviewVisible || VisibleWindow() is not { } second)
+                    throw new InvalidOperationException("关闭后无法重新打开预览");
+
+                // 模拟 Win+D / Win+↓：最小化不应让后续空格失效
+                second.WindowState = WindowState.Minimized;
+                if (service.IsPreviewVisible)
+                    throw new InvalidOperationException("最小化后仍被视为可见");
+
+                service.ShowPreviewForPaths([path]);
+                if (!service.IsPreviewVisible || second.WindowState != WindowState.Normal)
+                    throw new InvalidOperationException("最小化后无法恢复显示");
+            }
+            finally
+            {
+                try { File.Delete(path); } catch { }
+            }
+        });
         Probe("Views.SigXorGeneralView", () =>
             new Views.SigXorGeneralView(new Services.SettingsService()));
         Probe("Views.SigXorVoiceView", () =>

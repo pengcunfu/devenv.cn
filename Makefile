@@ -52,8 +52,8 @@ PS ?= $(if $(wildcard C:/Program$(sp)Files/PowerShell/7/pwsh.exe),pwsh,powershel
 
 # Overridable knobs (never set as environment variables by these recipes).
 # Release is the default for build, test and publish - what ships is what you
-# test. `run` is deliberately pinned to Debug: a running dev instance then
-# locks bin/Debug only and `make build` can keep rewriting the Release output.
+# test. `run` is deliberately pinned to Debug; any previous host instance is
+# closed by stop-app before either target builds.
 # Use `make build` / `make test` for compile checks, not `make run`.
 CONFIG ?= Release
 ARGS   ?=
@@ -61,7 +61,7 @@ ARGS   ?=
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help build run test publish package verify release web deploy-web clean
+.PHONY: help build run test publish package verify release web deploy-web clean stop-app
 
 help:
 	@echo "DevEnv - available commands"
@@ -88,18 +88,24 @@ help:
 #  and `format` stay out - they save zero keystrokes.
 # ------------------------------------------------------------
 
+# Close a running host instance before touching its output. The WPF process
+# keeps bin/Debug or bin/Release open, and dotnet build then fails with
+# MSB3027 / MSB3021 until it exits. Called by build and run; safe to run alone.
+# The script reads the assembly name from the csproj, so this file stays ASCII.
+stop-app:
+	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/stop-app.ps1
+
 # Whole solution: host + core + tests. Same entry point CI uses before packing.
-build:
+build: stop-app
 	@dotnet build DevEnv.sln -c $(CONFIG) --nologo
 
 # WPF host (the UI is native now; only the translator window embeds WebView2).
 # One step: `dotnet run` builds incrementally and launches, so `make build` is
 # not a prerequisite. `--no-build` is deliberately omitted - it is what made
 # run depend on a prior build.
-# Pinned to Debug: the running app locks its output directory, and Release is
-# reserved for `make build` / `make test` / packaging. Do not switch this back
-# to $(CONFIG), or a dev instance blocks the next Release build.
-run:
+# Pinned to Debug: Release is reserved for `make build` / `make test` /
+# packaging. A previous instance is stopped first, so the output is not locked.
+run: stop-app
 	@dotnet run --project $(CSPROJ) -c Debug
 
 # Unit tests for the service layer. Kept as its own project (not a `dotnet test`

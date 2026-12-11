@@ -20,6 +20,7 @@ public sealed class GlobalHotkeyService : IDisposable
 
     private readonly LowLevelKeyboardProc _proc;
     private IntPtr _hookId;
+    private long _lastEventTick;
 
     public Func<int, bool>? KeyDown;
     public Func<int, bool>? KeyUp;
@@ -42,6 +43,23 @@ public sealed class GlobalHotkeyService : IDisposable
         _hookId = IntPtr.Zero;
     }
 
+    /// <summary>
+    /// 重新挂载钩子（必须在有消息泵的 UI 线程调用）。
+    /// Windows 在低级钩子回调超过 LowLevelHooksTimeout 时会静默卸载 WH_KEYBOARD_LL，
+    /// 且没有 API 能查询钩子是否还在；UI 线程被 WebView2 初始化、大图片预览等阻塞时
+    /// 就会触发，表现为空格预览 / 截图 / 语音偶发全部失灵。宿主用定时器周期性调用这里。
+    /// </summary>
+    public bool Reinstall()
+    {
+        // 刚有按键（按住语音键、连续打字）时跳过这一轮，避免在按下与抬起之间换钩子。
+        // 钩子已经被系统卸载时收不到事件，_lastEventTick 不会更新，不受影响。
+        if (Environment.TickCount64 - Volatile.Read(ref _lastEventTick) < 1000)
+            return IsInstalled;
+
+        Uninstall();
+        return Install();
+    }
+
     private IntPtr HookCallback(int nCode, IntPtr wParam, IntPtr lParam)
     {
         if (nCode >= 0 && lParam != IntPtr.Zero)
@@ -51,18 +69,34 @@ public sealed class GlobalHotkeyService : IDisposable
 
             if (!injected)
             {
+                Volatile.Write(ref _lastEventTick, Environment.TickCount64);
                 bool isDown = wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN;
                 bool isUp = wParam == (IntPtr)WM_KEYUP || wParam == (IntPtr)WM_SYSKEYUP;
 
-                if (isDown && KeyDown?.Invoke((int)data.vkCode) == true)
+                // 处理器异常不能冒泡到低级钩子回调：既会让这次按键卡住，
+                // 也可能让系统直接丢弃钩子。
+                if (isDown && InvokeSafely(KeyDown, (int)data.vkCode))
                     return (IntPtr)1;
 
-                if (isUp && KeyUp?.Invoke((int)data.vkCode) == true)
+                if (isUp && InvokeSafely(KeyUp, (int)data.vkCode))
                     return (IntPtr)1;
             }
         }
 
         return CallNextHookEx(_hookId, nCode, wParam, lParam);
+    }
+
+    private static bool InvokeSafely(Func<int, bool>? handler, int vkCode)
+    {
+        if (handler is null) return false;
+        try
+        {
+            return handler(vkCode);
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public void Dispose() => Uninstall();

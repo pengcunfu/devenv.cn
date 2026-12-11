@@ -33,6 +33,7 @@ public sealed class SigXorHost : IDisposable
 
     private GlobalHotkeyRouter? _hotkeyRouter;
     private GlobalHotkeyService? _hotkeys;
+    private DispatcherTimer? _hotkeyWatchdog;
     private WpfScreenService? _screens;
     private ShellPreviewService? _shellPreview;
     private VoiceInputService? _voiceService;
@@ -99,6 +100,7 @@ public sealed class SigXorHost : IDisposable
         _screenshotService.NotificationRequested += (title, message) => NotificationRequested?.Invoke(title, message);
 
         _hotkeys.Install();
+        StartHotkeyWatchdog();
 
         // 后台预热 WebView2 环境与各预览宿主，缩短 md / pdf / office 首次预览等待
         WebViewHostPool.StartWarmup(_dispatcher);
@@ -110,6 +112,22 @@ public sealed class SigXorHost : IDisposable
             CheckForUpdatesOnStartup();
 
         IsInitialized = true;
+    }
+
+    /// <summary>
+    /// 低级键盘钩子看门狗。Windows 在钩子回调超过 LowLevelHooksTimeout 后会静默卸载
+    /// WH_KEYBOARD_LL，且没有 API 能查询状态；UI 线程被 WebView2 初始化、大图片 /
+    /// Office 预览阻塞时就会触发，表现为空格预览、截图、语音偶发全部失灵。定时重挂一次
+    /// 代价可以忽略，大约 15 秒内自动恢复。
+    /// </summary>
+    private void StartHotkeyWatchdog()
+    {
+        _hotkeyWatchdog = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
+        {
+            Interval = TimeSpan.FromSeconds(15),
+        };
+        _hotkeyWatchdog.Tick += (_, _) => _hotkeys?.Reinstall();
+        _hotkeyWatchdog.Start();
     }
 
     /// <summary>打开预览浮窗预览给定文件（多文件时可用 ↑/↓ 切换）。</summary>
@@ -248,6 +266,7 @@ public sealed class SigXorHost : IDisposable
 
         try { _generalView = null; _voiceView = null; _serviceView = null; _sections = null; } catch { }
         try { _updateWindow?.Close(); } catch { }
+        try { _hotkeyWatchdog?.Stop(); _hotkeyWatchdog = null; } catch { }
         try { _voiceService?.Dispose(); } catch { }
         try { _screenshotService?.Dispose(); } catch { }
         try { _shellPreview?.Dispose(); } catch { }

@@ -12,6 +12,9 @@
         <DataTemplate DataType="{x:Type vm:TextContentViewModel}">
             <views:TextView/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:FolderContentViewModel}">
+            <views:FolderView/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:HexContentViewModel}">
             <views:HexEditorView/>
         </DataTemplate>
