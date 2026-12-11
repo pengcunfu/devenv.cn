@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-11
+
 ### Added
 - 启动 / 语音诊断开关：`DEVENV_STARTUP_TRACE=1` 把各启动阶段耗时与内存写入 `%LOCALAPPDATA%\DevEnv\startup.log`；`DEVENV_VOICE_IDLE_SECONDS` 可缩短语音引擎空闲释放时间（默认 10 分钟）；`DEVENV_DISABLE_VOICE_AUTOSTART=1` 跳过启动预加载；`DEVENV_ALLOW_INJECTED_HOTKEYS=1` 允许自动化脚本注入按键以验证热键链路
 
@@ -13,7 +15,6 @@
 - 品牌与程序标识回退为 **燧岚开发盒子**：窗口标题、托盘、消息框、关于页、语音浮窗、文件预览、安装器、开始菜单托管目录、开机自启项与官网 / 文档站同步改回；`DevEnv.csproj` 的 `Product` 为 `燧岚开发盒子`，`Company` / `Authors` / 版权信息改为 `燧岚`。启动时自动迁入 / 清理上一版 `Fireneb DevEnv` 的开始菜单与开机自启项；用户数据目录、缓存、Release 资产前缀、仓库地址与域名仍为 `DevEnv` / `devenv.cn`。**已安装 `Fireneb DevEnv.exe` 的用户无法通过自更新跨文件名替换，需要一次性下载 `燧岚开发盒子` 新包**
 - 菜单外观改为 Windows 11 原生观感（Flyout）：菜单栏去掉独立底色，顶层项 32 DIP、子菜单项 30 DIP，弹层圆角 8 + 1 像素描边 + 4 DIP 内边距，条目悬停改为内缩的圆角高亮，条目补齐图标位、快捷键（`InputGestureText`）、勾选标记与 Segoe MDL2 子菜单箭头；弹层展开方向按 `Role` 决定，顶层项向下、二级与右键菜单向右，工具窗里直接用 `<Menu>` + `<MenuItem>` 也能得到原生方向。菜单颜色统一走新增的 `Menu*` 主题 key（`MenuForegroundBrush` / `MenuMutedBrush` / `MenuPopupBackgroundBrush` / `MenuPopupBorderBrush` / `MenuHoverBrush` / `MenuSeparatorBrush`），启动器在窗口级合并 `Launcher.*` 后跟随 Windows 系统应用模式，工具窗仍跟随 DevEnv 自己的深浅色设置
 - Hosts 文件编辑器改为菜单栏布局：去掉顶部路径行，顶部从左到右是「保存」按钮与「文件 / 视图 / 工具」菜单，文本编辑框铺满窗口；底部改为状态条显示保存状态与校验摘要，问题列表改为点击「查看问题」弹出并定位到对应行；管理员编辑窗不再提供「关闭」按钮（关闭走系统标题栏），保存结果直接显示在状态条；`Ctrl+S` 可保存
-
 - 性能与内存优化：全局热键宿主从隐藏 WPF 窗口改为 `HWND_MESSAGE` 消息窗口；剪贴板改用 `WM_CLIPBOARDUPDATE` 事件驱动，大图 PNG 编码移到后台线程；启动器图标按 96px 解码并进入 48 MB LRU 缓存；窗口显示时跳过预热阶段刚做过的重复数据重建；语音引擎连续 10 分钟无操作后释放（实测约 300 MB），按语音键自动唤醒；发布时剔除 TraceEvent 的 arm64 / x86 原生副本，单文件体积从 60.8 MB 降到约 50.4 MB
 
 ## [1.3.1] - 2026-12-11
