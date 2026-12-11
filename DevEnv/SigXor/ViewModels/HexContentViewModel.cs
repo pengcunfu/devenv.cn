@@ -169,7 +169,7 @@ public sealed partial class HexContentViewModel : ObservableObject, IDisposable
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"保存失败：{ex.Message}", "SigXor", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"保存失败：{ex.Message}", "燧岚开发盒子", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

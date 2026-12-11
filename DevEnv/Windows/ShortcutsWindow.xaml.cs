@@ -61,6 +61,9 @@ public partial class ShortcutsWindow : Window
 
     private ShortcutLauncherViewModel ViewModel => (ShortcutLauncherViewModel)DataContext;
 
+    /// <summary>首次数据装载任务；启动预热在显示窗口前等它完成，避免先闪一帧空菜单。</summary>
+    public Task FirstLoadCompleted => ViewModel.FirstLoadCompleted;
+
     /// <summary>
     /// 把窗口在内存里准备好：在最终位置以完全透明、不抢焦点的状态显示一次再隐藏，
     /// 让 WPF 完成 HWND 创建、模板加载、布局与首帧渲染，首次打开不会先闪空白。
@@ -175,7 +178,8 @@ public partial class ShortcutsWindow : Window
 
         ViewModel.Message = string.Empty;
         ViewModel.Notice = string.Empty;
-        ViewModel.Reload();
+        ViewModel.ReloadIfStale(TimeSpan.FromSeconds(1));
+        StartupTrace.Mark("launcher reload checked");
         if (!string.IsNullOrWhiteSpace(pageId))
             ViewModel.SelectedPage = NormalizePageId(pageId);
 
@@ -202,6 +206,7 @@ public partial class ShortcutsWindow : Window
 
         // 窗口真正显示后才开始轮询当前工作区（Prewarm 结束时会把轮询停掉）
         UpdateWorkspacePolling();
+        StartupTrace.Mark("launcher visible");
 
         _winKeyHook.Install();
 

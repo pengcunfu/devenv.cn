@@ -46,7 +46,7 @@
                             <StackPanel Orientation="Horizontal">
                                 <Image Width="16"
                                        Height="16"
-                                       Source="{Binding IconPath, Converter={StaticResource PathToImage}}"
+                                       Source="{Binding IconPath, Converter={StaticResource PathToImage}, ConverterParameter=96}"
                                        Stretch="Uniform"
                                        RenderOptions.BitmapScalingMode="HighQuality"
                                        Visibility="{Binding HasIcon, Converter={StaticResource TrueToVisibility}}" />

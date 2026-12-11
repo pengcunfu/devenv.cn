@@ -17,9 +17,8 @@ export const issuesUrl = `${repoUrl}/issues`
 export const siteUrl = 'https://devenv.cn'
 export const editBase = `${repoUrl}/edit/master/website/`
 
-/** 友链：品牌站与作者站点。 */
+/** 友链：作者站点。 */
 export const friendLinks = [
-  { text: 'FireNeb', url: 'https://fireneb.com' },
   { text: 'Sigxor', url: 'https://sigxor.cn' },
 ]
 
@@ -55,37 +54,37 @@ export const sidebarGroups: SidebarGroup[] = [
         text: '功能概览',
         path: '/guide/features',
         description:
-          'DevEnv 功能概览：多语言开发环境与版本切换、Windows 系统管理工具、熔岩环境、网页翻译、网络与进程监控、剪贴板历史。',
+          '燧岚开发盒子功能概览：多语言开发环境与版本切换、Windows 系统管理工具、熔岩环境、网页翻译、网络与进程监控、剪贴板历史。',
       },
       {
         text: '配置说明',
         path: '/guide/configuration',
         description:
-          'DevEnv 配置说明：认识文档目录下的 data.json、图标与熔岩配置文件，了解偏好设置、备份迁移与手动修改注意事项。',
+          '燧岚开发盒子配置说明：认识文档目录下的 data.json、图标与熔岩配置文件，了解偏好设置、备份迁移与手动修改注意事项。',
       },
       {
         text: '文件解锁与粉碎',
         path: '/guide/filetools/getting-started',
         description:
-          '使用 DevEnv 的文件解锁与粉碎工具：通过 Restart Manager 定位占用文件的进程，并用随机数据多遍覆盖后删除文件或文件夹。',
+          '使用燧岚开发盒子的文件解锁与粉碎工具：通过 Restart Manager 定位占用文件的进程，并用随机数据多遍覆盖后删除文件或文件夹。',
       },
       {
         text: 'C 盘清理',
         path: '/guide/diskcleaner/getting-started',
         description:
-          '使用 DevEnv 的 C 盘清理工具扫描临时文件、系统缓存、浏览器缓存与回收站，查看占用并安全清理，释放磁盘空间。',
+          '使用燧岚开发盒子的 C 盘清理工具扫描临时文件、系统缓存、浏览器缓存与回收站，查看占用并安全清理，释放磁盘空间。',
       },
       {
         text: '断网修复',
         path: '/guide/netrepair/getting-started',
         description:
-          '使用 DevEnv 的断网修复工具诊断网卡、网关、DNS、代理与 Hosts，一键修复常见的「能连 Wi-Fi 却上不了网」，并重置 Winsock 与 TCP/IP。',
+          '使用燧岚开发盒子的断网修复工具诊断网卡、网关、DNS、代理与 Hosts，一键修复常见的「能连 Wi-Fi 却上不了网」，并重置 Winsock 与 TCP/IP。',
       },
       {
         text: 'ARP 防护',
         path: '/guide/arpguard/getting-started',
         description:
-          '使用 DevEnv 的 ARP 防护工具监测本机 ARP 表、记录网关 MAC 基线，识别网关 MAC 变化与同一 MAC 多 IP 等欺骗特征，并写入静态 ARP 绑定抵御中间人攻击。',
+          '使用燧岚开发盒子的 ARP 防护工具监测本机 ARP 表、记录网关 MAC 基线，识别网关 MAC 变化与同一 MAC 多 IP 等欺骗特征，并写入静态 ARP 绑定抵御中间人攻击。',
       },
     ],
   },
@@ -96,7 +95,7 @@ export const sidebarGroups: SidebarGroup[] = [
         text: '快速开始',
         path: '/guide/lava/getting-started',
         description:
-          '熔岩环境是 DevEnv 内嵌的绿色版开发环境管理模块，可在 Windows 上一键下载、配置与管理 MySQL、Redis、Nginx 等本地服务。',
+          '熔岩环境是燧岚开发盒子内嵌的绿色版开发环境管理模块，可在 Windows 上一键下载、配置与管理 MySQL、Redis、Nginx 等本地服务。',
       },
       {
         text: '进程管理',
@@ -137,7 +136,7 @@ export const sidebarGroups: SidebarGroup[] = [
         text: '快速开始',
         path: '/guide/translator/getting-started',
         description:
-          '熔岩翻译是 DevEnv 内嵌的网页翻译助手，在 WebView2 中打开有道、搜狗、百度、谷歌、DeepL、必应、腾讯等站点，并用快捷键填入剪贴板文本。',
+          '熔岩翻译是燧岚开发盒子内嵌的网页翻译助手，在 WebView2 中打开有道、搜狗、百度、谷歌、DeepL、必应、腾讯等站点，并用快捷键填入剪贴板文本。',
       },
     ],
   },
@@ -148,7 +147,7 @@ export const sidebarGroups: SidebarGroup[] = [
         text: '快速开始',
         path: '/guide/networkwatch/getting-started',
         description:
-          '网络监控内嵌于 DevEnv，按进程展示 TCP/UDP 连接与上下行速率，支持连接详情、搜索、按流量排序以及延迟、下载与上传测速。',
+          '网络监控内嵌于燧岚开发盒子，按进程展示 TCP/UDP 连接与上下行速率，支持连接详情、搜索、按流量排序以及延迟、下载与上传测速。',
       },
     ],
   },
@@ -159,7 +158,7 @@ export const sidebarGroups: SidebarGroup[] = [
         text: '快速开始',
         path: '/guide/processwatch/getting-started',
         description:
-          '进程监控内嵌于 DevEnv，实时查看进程 CPU、内存、线程数与可执行路径，支持搜索排序、进程详情与结束进程等操作。',
+          '进程监控内嵌于燧岚开发盒子，实时查看进程 CPU、内存、线程数与可执行路径，支持搜索排序、进程详情与结束进程等操作。',
       },
     ],
   },
@@ -170,7 +169,7 @@ export const sidebarGroups: SidebarGroup[] = [
         text: '快速开始',
         path: '/guide/servicewatch/getting-started',
         description:
-          '服务监控内嵌于 DevEnv，替代 Windows 服务面板，查看服务状态、启动类型与依赖关系，并支持启停、重启与暂停。',
+          '服务监控内嵌于燧岚开发盒子，替代 Windows 服务面板，查看服务状态、启动类型与依赖关系，并支持启停、重启与暂停。',
       },
     ],
   },
@@ -192,13 +191,13 @@ export const sidebarGroups: SidebarGroup[] = [
         text: '从源码构建',
         path: '/guide/build',
         description:
-          '从源码构建 DevEnv：准备 .NET 10 SDK 与 Git，克隆仓库、恢复依赖、编译运行 WPF 主程序，并了解各项目输出目录与清理方式。',
+          '从源码构建燧岚开发盒子：准备 .NET 10 SDK 与 Git，克隆仓库、恢复依赖、编译运行 WPF 主程序，并了解各项目输出目录与清理方式。',
       },
       {
         text: '版本发布',
         path: '/guide/releases',
         description:
-          'DevEnv 通过 GitHub Releases 以便携 zip 与自研自更新分发 Windows 64 位版本；了解首次安装、可选组件、自动更新与版本发布流程。',
+          '燧岚开发盒子通过 GitHub Releases 以便携 zip 与自研自更新分发 Windows 64 位版本；了解首次安装、可选组件、自动更新与版本发布流程。',
       },
     ],
   },

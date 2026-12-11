@@ -24,6 +24,7 @@ public sealed class VoiceInputService : IDisposable
     private readonly VoiceOverlayManager _overlay;
     private readonly IDisposable _hotkeyRegistration;
     private readonly DispatcherTimer _holdTimer;
+    private readonly DispatcherTimer _idleTimer;
     private SpeechRecognizer? _recognizer;
     private VoiceServiceStatus _status = new(false, false, false, "未启动");
     private bool _isRunning;
@@ -32,8 +33,23 @@ public sealed class VoiceInputService : IDisposable
     private bool _isShortcutDown;
     private bool _holdTriggered;
     private bool _missingModelNotified;
+    private bool _releasedForIdle;
+    private bool _wakingFromIdle;
+    private int _wakeToken;
     private bool _disposed;
     private RecordingTrigger _trigger;
+
+    /// <summary>连续无语音操作多久后释放引擎（约 300 MB）；下次按语音键自动唤醒。</summary>
+    private static readonly TimeSpan IdleReleaseDelay = ResolveIdleReleaseDelay();
+
+    private static TimeSpan ResolveIdleReleaseDelay()
+    {
+        // 自检 / 调优用：DEVENV_VOICE_IDLE_SECONDS 可把默认 10 分钟改成更短的时间。
+        string? raw = Environment.GetEnvironmentVariable("DEVENV_VOICE_IDLE_SECONDS");
+        if (int.TryParse(raw, out int seconds) && seconds is >= 5 and <= 86_400)
+            return TimeSpan.FromSeconds(seconds);
+        return TimeSpan.FromMinutes(10);
+    }
 
     public VoiceInputService(
         SettingsService settings,
@@ -46,6 +62,11 @@ public sealed class VoiceInputService : IDisposable
         _overlay = new VoiceOverlayManager(screens);
         _holdTimer = new DispatcherTimer();
         _holdTimer.Tick += OnHoldTick;
+        _idleTimer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
+        {
+            Interval = IdleReleaseDelay,
+        };
+        _idleTimer.Tick += OnIdleTick;
         _hotkeyRegistration = router.Register(200, OnVoiceKeyDown, OnVoiceKeyUp);
     }
 
@@ -95,7 +116,10 @@ public sealed class VoiceInputService : IDisposable
             }
 
             _isRunning = true;
+            _releasedForIdle = false;
+            _wakingFromIdle = false;
             _missingModelNotified = false;
+            RestartIdleTimer();
             string shortcut = ShortcutDefinition.FormatVoiceShortcut(_settings.Current.Voice.Shortcut);
             SetStatus(false, false, $"就绪（{shortcut}）");
             DebugLog($"服务启动，快捷键 {shortcut}");
@@ -133,15 +157,21 @@ public sealed class VoiceInputService : IDisposable
     public void StopService(bool notify = true)
     {
         if (_disposed) return;
+
+        // 让还在进行中的“空闲唤醒”在完成后自行停止，避免用户已手动关闭却又被唤醒。
+        _wakeToken++;
+        _holdTimer.Stop();
+        _idleTimer.Stop();
+        _isShortcutDown = false;
+        _holdTriggered = false;
+        _releasedForIdle = false;
+        _wakingFromIdle = false;
+
         if (!_isRunning && !_isRecording && !_isProcessing)
         {
             SetStatus(false, false, "未启动");
             return;
         }
-
-        _holdTimer.Stop();
-        _isShortcutDown = false;
-        _holdTriggered = false;
 
         if (_isRecording)
         {
@@ -173,6 +203,23 @@ public sealed class VoiceInputService : IDisposable
 
         if (!_isRunning)
         {
+            // 空闲释放后：后台重新加载引擎。按键仍按住时，就绪后自动开始录音；
+            // 已经松开则只完成唤醒，下一次按键按正常流程录音。
+            if (_releasedForIdle)
+            {
+                _isShortcutDown = true;
+                _holdTriggered = false;
+                _missingModelNotified = false;
+                try { _text.CaptureTargetWindow(); } catch { }
+                if (!_wakingFromIdle)
+                {
+                    _wakingFromIdle = true;
+                    SetStatus(false, false, "正在唤醒语音服务...");
+                    _ = WakeFromIdleAsync();
+                }
+                return suppress;
+            }
+
             if (!_missingModelNotified)
             {
                 _missingModelNotified = true;
@@ -191,6 +238,7 @@ public sealed class VoiceInputService : IDisposable
         _isShortcutDown = true;
         _holdTriggered = false;
         _text.CaptureTargetWindow();
+        RestartIdleTimer();
         _holdTimer.Stop();
         _holdTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(
             _settings.Current.Voice.HoldThresholdSeconds, 0.1, 5));
@@ -225,7 +273,79 @@ public sealed class VoiceInputService : IDisposable
             StartRecording(RecordingTrigger.KeyboardToggle);
         }
 
+        RestartIdleTimer();
         return suppress;
+    }
+
+    private void OnIdleTick(object? sender, EventArgs e)
+    {
+        _idleTimer.Stop();
+        if (_disposed)
+            return;
+
+        if (!_isRunning || _isRecording || _isProcessing || _wakingFromIdle)
+        {
+            RestartIdleTimer();
+            return;
+        }
+
+        ReleaseForIdle();
+    }
+
+    private void RestartIdleTimer()
+    {
+        _idleTimer.Stop();
+        if (_isRunning && !_disposed)
+            _idleTimer.Start();
+    }
+
+    /// <summary>连续空闲后释放语音引擎，把模型占用的内存还给系统；下次按键自动唤醒。</summary>
+    private void ReleaseForIdle()
+    {
+        _idleTimer.Stop();
+        try { _recognizer?.Dispose(); } catch { /* 已在释放路径 */ }
+        _recognizer = null;
+        _isRunning = false;
+        _releasedForIdle = true;
+        SetStatus(false, false, "已空闲释放（按语音键唤醒）");
+        DebugLog("语音引擎空闲释放");
+    }
+
+    /// <summary>空闲释放后的后台唤醒；完成后若按键仍按住，走正常的按住录音流程。</summary>
+    private async Task WakeFromIdleAsync()
+    {
+        int token = ++_wakeToken;
+        try
+        {
+            bool started = await StartServiceAsync(notify: false);
+            if (token != _wakeToken)
+            {
+                // 唤醒期间用户手动停止了服务：把刚加载好的引擎再关掉。
+                if (started)
+                    StopService(notify: false);
+                return;
+            }
+
+            if (!started || _disposed)
+                return;
+
+            if (_isShortcutDown)
+            {
+                _holdTimer.Stop();
+                _holdTimer.Interval = TimeSpan.FromSeconds(Math.Clamp(
+                    _settings.Current.Voice.HoldThresholdSeconds, 0.1, 5));
+                _holdTimer.Start();
+                SetStatus(false, false, "按键已按下");
+            }
+        }
+        catch
+        {
+            // StartServiceAsync 内部已处理异常并更新状态
+        }
+        finally
+        {
+            _wakingFromIdle = false;
+        }
     }
 
     private void OnHoldTick(object? sender, EventArgs e)
@@ -240,6 +360,7 @@ public sealed class VoiceInputService : IDisposable
     {
         if (!_isRunning || _isRecording || _isProcessing) return;
 
+        _idleTimer.Stop();
         VoiceSettings voice = _settings.Current.Voice;
         try
         {
@@ -322,6 +443,8 @@ public sealed class VoiceInputService : IDisposable
         {
             _isProcessing = false;
             _overlay.HideAll();
+            if (_isRunning)
+                RestartIdleTimer();
 
             if (!_isRunning && _recognizer is not null)
             {
@@ -417,6 +540,8 @@ public sealed class VoiceInputService : IDisposable
         StopService(notify: false);
         _disposed = true;
         _holdTimer.Stop();
+        _idleTimer.Stop();
+        _idleTimer.Tick -= OnIdleTick;
         _audio.Dispose();
         _overlay.Dispose();
         if (!_isProcessing)

@@ -132,14 +132,14 @@ public static class SpeechModelManager
     {
         if (FindModelDirectory(ModelRoot) is not null)
         {
-            status?.Invoke("SenseVoice 模型已在 SigXor 数据目录");
+            status?.Invoke("SenseVoice 模型已就绪");
             return true;
         }
 
         string? legacy = FindModelDirectory(LegacyModelsRoot);
         if (legacy is null)
         {
-            status?.Invoke("未找到可迁移的旧版 SigXor SenseVoice 模型");
+            status?.Invoke("未找到可迁移的旧版 SenseVoice 模型");
             return false;
         }
 
@@ -176,7 +176,7 @@ public static class SpeechModelManager
         {
             if (FindModelDirectory(LegacyModelsRoot) is not null)
             {
-                error = "当前复用的是旧版 SigXor 数据目录中的模型，未删除。请在该目录中手动清理。";
+                error = "当前复用的是旧版数据目录中的模型，未删除。请在该目录中手动清理。";
                 return false;
             }
             error = "模型未下载。";
@@ -228,7 +228,7 @@ public static class SpeechModelManager
                 if (File.Exists(temp)) File.Delete(temp);
 
                 using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(60) };
-                client.DefaultRequestHeaders.UserAgent.ParseAdd("SigXor/1.2");
+                client.DefaultRequestHeaders.UserAgent.ParseAdd("DevEnv/1.2");
                 using var response = await client.GetAsync(
                     url,
                     HttpCompletionOption.ResponseHeadersRead,

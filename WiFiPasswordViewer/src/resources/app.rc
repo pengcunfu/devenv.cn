@@ -17,7 +17,7 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
-            VALUE "CompanyName", "FireNeb"
+            VALUE "CompanyName", "Suilan"
             VALUE "FileDescription", "WiFi Password Viewer"
             VALUE "FileVersion", "0.2.1.0"
             VALUE "InternalName", "WiFiPasswordViewer"

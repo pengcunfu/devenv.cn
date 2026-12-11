@@ -105,7 +105,11 @@ public sealed class SigXorHost : IDisposable
         // 后台预热 WebView2 环境与各预览宿主，缩短 md / pdf / office 首次预览等待
         WebViewHostPool.StartWarmup(_dispatcher);
 
-        if (_settings.Current.Voice.AutoStartService)
+        if (_settings.Current.Voice.AutoStartService
+            && !string.Equals(
+                Environment.GetEnvironmentVariable("DEVENV_DISABLE_VOICE_AUTOSTART"),
+                "1",
+                StringComparison.Ordinal))
             _ = _voiceService.TryAutoStartAsync();
 
         if (!silent)

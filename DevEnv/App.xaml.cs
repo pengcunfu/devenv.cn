@@ -28,8 +28,8 @@ namespace DevEnv.Host;
 /// </summary>
 public partial class App : System.Windows.Application
 {
-    /// <summary>仅用于 RegisterHotKey 的隐藏 HWND，不承载任何功能页面。</summary>
-    private Window? _hotkeyWindow;
+    /// <summary>仅用于 RegisterHotKey 的消息窗口，不承载任何功能页面。</summary>
+    private HwndSource? _hotkeySource;
 
     private TrayIconHost? _tray;
     private GlobalHotkeys? _hotkeys;
@@ -43,6 +43,7 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        StartupTrace.Mark("App.OnStartup");
 
         DispatcherUnhandledException += OnUnhandledException;
         // 后台线程异常不走 Dispatcher，之前会静默结束进程，这里也落盘一份。
@@ -217,21 +218,26 @@ public partial class App : System.Windows.Application
         }
 
         CoreServices.Initialize();
+        StartupTrace.Mark("CoreServices.Initialize");
         AutostartHelper.MigrateLegacyNames();
         ThemeManager.ApplyFromSettings();
         WireHostCallbacks();
+        StartupTrace.Mark("theme + host callbacks");
 
         // ARP 防护：按设置开启后台监控（只读 ARP 表；写静态条目需要提权）
         CoreServices.ArpGuard.StartIfAutoStart();
+        StartupTrace.Mark("ARP guard");
 
         // 启动时不显示任何窗口，只驻留托盘。主窗口 = 启动器（预热后挂到
         // Application.MainWindow）；热键挂在专用隐藏 HWND 上，功能页一律走工具窗。
         EnsureHotkeyHost();
+        StartupTrace.Mark("hotkey host");
 
         SingleInstance.StartActivateListener(Dispatcher, ShowMainWindow);
         SingleInstance.StartFileListener(Dispatcher, paths => _sigXor?.ShowPreviewForPaths(paths));
 
         _tray = new TrayIconHost("燧岚开发盒子", LoadAppIcon());
+        StartupTrace.Mark("tray icon");
         // 托盘事件在 WinForms 消息循环里触发，统一经 Dispatcher 回 UI 线程
         // 单击托盘 / 「显示主窗口」= 打开启动器（主窗口）
         _tray.MainWindowRequested += () => Dispatcher.InvokeAsync(ShowMainWindow);
@@ -244,6 +250,7 @@ public partial class App : System.Windows.Application
         _sigXor.NotificationRequested += (title, message) =>
             Dispatcher.BeginInvoke(new Action(() => _tray?.ShowBalloon(message, Forms.ToolTipIcon.Info)));
         _sigXor.Initialize();
+        StartupTrace.Mark("SigXor.Initialize");
 
         // 设置对话框的分区内容由 SigXor 模块提供
         SettingsDialogHost.Sections = _sigXor?.CreateSettingsSections();
@@ -258,8 +265,9 @@ public partial class App : System.Windows.Application
                 System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
 
-        _clipboardWatcher = new ClipboardWatcher();
+        _clipboardWatcher = new ClipboardWatcher(_hotkeySource);
         _clipboardWatcher.Captured += OnClipboardCaptured;
+        StartupTrace.Mark("clipboard watcher");
 
         // 启动时带调试路由（DEVENV_START_PAGE）就只打开目标页 / 工具窗，不再额外弹主界面
         var startPage = Environment.GetEnvironmentVariable("DEVENV_START_PAGE");
@@ -267,15 +275,9 @@ public partial class App : System.Windows.Application
         // 启动后在后台空闲时把启动器（主窗口）准备好（屏幕外完成布局与首帧渲染），
         // 之后左 Alt / 托盘 / Ctrl+Alt+D 唤起时只是把窗口摆出来，不再临时创建、不会闪。
         // 放到 ApplicationIdle 是为了不拖慢启动本身。预热完成后直接显示主界面。
-        Dispatcher.BeginInvoke(new Action(() =>
-        {
-            ShortcutWindowHost.Prewarm();
-            if (ShortcutWindowHost.Window is { } launcher)
-                MainWindow = launcher;
-
-            if (string.IsNullOrWhiteSpace(startPage))
-                ShortcutWindowHost.Open();
-        }), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Dispatcher.BeginInvoke(
+            new Action(() => _ = PrewarmAndOpenAsync(startPage)),
+            System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
         // 调试用：DEVENV_START_PAGE=lava / devenv 打开主窗口对应工作区，
         // network / ports 等打开对应工具窗，启动器菜单路由（tools 等）走 ShortcutWindowHost。
@@ -288,6 +290,41 @@ public partial class App : System.Windows.Application
         }
 
         CompleteStartupForUpdate();
+        StartupTrace.Mark("startup complete");
+    }
+
+    /// <summary>
+    /// 启动器预热 / 首次显示。等首次数据装载完成后再预热，菜单在第一帧就是完整的；
+    /// 数据失败或超时也照常显示，不能因为后台数据慢而让主界面不出现。
+    /// </summary>
+    private async Task PrewarmAndOpenAsync(string? startPage)
+    {
+        StartupTrace.Mark("prewarm begin");
+        try
+        {
+            await ShortcutWindowHost.PrewarmAsync();
+        }
+        catch (Exception ex)
+        {
+            StartupTrace.Mark("prewarm failed: " + ex.GetType().Name);
+        }
+
+        StartupTrace.Mark("prewarm end");
+        try
+        {
+            if (ShortcutWindowHost.Window is { } launcher)
+                MainWindow = launcher;
+
+            if (string.IsNullOrWhiteSpace(startPage))
+                ShortcutWindowHost.Open();
+            StartupTrace.Mark("launcher open requested");
+            StartupTrace.MarkDelayed("stable +2s", TimeSpan.FromSeconds(2));
+            StartupTrace.MarkDelayed("stable +6s", TimeSpan.FromSeconds(6));
+        }
+        catch (Exception ex)
+        {
+            WriteCrashLog(ex, "PrewarmAndOpen");
+        }
     }
 
     /// <summary>
@@ -412,25 +449,24 @@ public partial class App : System.Windows.Application
 
     #region 主窗与托盘
 
-    /// <summary>创建仅用于 RegisterHotKey 的隐藏窗口，不显示、不进任务栏。</summary>
+    /// <summary>
+    /// 创建仅用于 RegisterHotKey 的消息窗口（HWND_MESSAGE）。
+    /// 用 HwndSource 而不是隐藏的 WPF Window：注册热键只需要一个 HWND，
+    /// 省掉窗口模板 / 布局 / 合成器初始化，启动更快且不占窗口资源。
+    /// </summary>
     private void EnsureHotkeyHost()
     {
-        if (_hotkeyWindow is not null)
+        if (_hotkeySource is not null)
             return;
 
-        _hotkeyWindow = new Window
+        _hotkeySource = new HwndSource(new HwndSourceParameters("DevEnvHotkeyHost")
         {
+            ParentWindow = new IntPtr(-3), // HWND_MESSAGE
+            WindowStyle = 0,
             Width = 0,
             Height = 0,
-            WindowStyle = WindowStyle.None,
-            ShowInTaskbar = false,
-            ShowActivated = false,
-            AllowsTransparency = true,
-            Opacity = 0,
-            Left = -10000,
-            Top = -10000,
-        };
-        EnsureHotkeys(_hotkeyWindow);
+        });
+        EnsureHotkeys(_hotkeySource);
     }
 
     /// <summary>托盘「显示主窗口」/ 单击托盘 / Ctrl+Alt+D / 二次启动：打开启动器（产品主窗口）。</summary>
@@ -496,14 +532,13 @@ public partial class App : System.Windows.Application
             _tray = null;
         }
 
-        if (_hotkeyHook is not null && _hotkeys is not null && _hotkeyWindow is not null
-            && HwndSource.FromHwnd(new WindowInteropHelper(_hotkeyWindow).Handle) is { } source)
-        {
-            source.RemoveHook(_hotkeyHook);
-        }
+        if (_hotkeyHook is not null && _hotkeySource is not null)
+            _hotkeySource.RemoveHook(_hotkeyHook);
         _hotkeyHook = null;
         _hotkeys?.Dispose();
         _hotkeys = null;
+        try { _hotkeySource?.Dispose(); } catch { /* 已在退出路径 */ }
+        _hotkeySource = null;
 
         ToolWindowHost.CloseAll();
         ShortcutWindowHost.Close();
@@ -514,8 +549,6 @@ public partial class App : System.Windows.Application
         try { _translatorWindow?.Close(); } catch { /* 已在退出路径 */ }
         try { _clipboardWindow?.Close(); } catch { /* 已在退出路径 */ }
         try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }
-        try { _hotkeyWindow?.Close(); } catch { /* 已在退出路径 */ }
-        _hotkeyWindow = null;
         Shutdown();
     }
 
@@ -536,9 +569,9 @@ public partial class App : System.Windows.Application
 
     #region 全局热键
 
-    private void EnsureHotkeys(Window window)
+    private void EnsureHotkeys(HwndSource source)
     {
-        var hwnd = new WindowInteropHelper(window).EnsureHandle();
+        var hwnd = source.Handle;
         if (_hotkeys is null)
         {
             _hotkeys = new GlobalHotkeys(hwnd);
@@ -552,14 +585,13 @@ public partial class App : System.Windows.Application
             _hotkeys.Rebind(hwnd);
         }
 
-        _hotkeyHook = (IntPtr _, int msg, IntPtr wParam, IntPtr _, ref bool handled) =>
+        _hotkeyHook ??= (IntPtr _, int msg, IntPtr wParam, IntPtr _, ref bool handled) =>
         {
             if (_hotkeys!.HandleMessage(msg, wParam))
                 handled = true;
             return IntPtr.Zero;
         };
-        if (HwndSource.FromHwnd(hwnd) is { } source)
-            source.AddHook(_hotkeyHook);
+        source.AddHook(_hotkeyHook);
 
         ApplyGlobalHotkeys();
     }

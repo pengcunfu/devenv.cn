@@ -28,7 +28,7 @@
                            TextWrapping="Wrap"
                            Style="{DynamicResource MutedTextStyle}"
                            Text="熔岩翻译：Alt+Space；熔岩剪贴板：Ctrl+Space；显示窗口：Ctrl+Alt+D（均可在设置 → 快捷键修改）" />
-                <TextBlock Margin="0,12,0,0" Text="© 2026 FireNeb · 燧岚开发盒子" Style="{DynamicResource MutedTextStyle}" />
+                <TextBlock Margin="0,12,0,0" Text="© 2026 燧岚 · devenv.cn" Style="{DynamicResource MutedTextStyle}" />
             </StackPanel>
         </Border>
 

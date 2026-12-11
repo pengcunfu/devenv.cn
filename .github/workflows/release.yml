@@ -18,7 +18,7 @@ env:
   APP_ID: DevEnv
   PRODUCT_NAME: 燧岚开发盒子
   ARTIFACT_NAME: DevEnv
-  COMPANY_NAME: FireNeb
+  COMPANY_NAME: 燧岚
   RUNTIME: win-x64
 
 concurrency:

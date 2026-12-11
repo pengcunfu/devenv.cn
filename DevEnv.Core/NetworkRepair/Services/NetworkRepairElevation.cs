@@ -238,8 +238,8 @@ public static class NetworkRepairElevation
 
     /// <summary>
     /// 解析「以管理员身份重新拉起自己」的可执行文件与参数前缀。
-    /// 单文件发布时是 燧岚开发盒子.exe；`dotnet run` 调试时 ProcessPath 是 dotnet.exe，
-    /// 需要先带上 燧岚开发盒子.dll 才能进入本程序的入口。
+    /// 单文件发布时是燧岚开发盒子.exe；`dotnet run` 调试时 ProcessPath 是 dotnet.exe，
+    /// 需要先带上燧岚开发盒子.dll 才能进入本程序的入口。
     /// </summary>
     private static (string FileName, string Prefix)? ResolveSelf()
     {

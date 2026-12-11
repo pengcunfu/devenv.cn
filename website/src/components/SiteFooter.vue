@@ -12,7 +12,7 @@ const version = __APP_VERSION__
           <img src="/logo.svg" alt="" width="34" height="34" />
           <div>
             <strong>燧岚开发盒子</strong>
-            <span>FireNeb · v{{ version }}</span>
+            <span>v{{ version }}</span>
           </div>
         </div>
         <p>
@@ -53,7 +53,7 @@ const version = __APP_VERSION__
     </div>
 
     <div class="site-footer-bottom">
-      <span>© 2025–2026 FireNeb · 燧岚开发盒子 · devenv.cn</span>
+      <span>© 2025–2026 燧岚开发盒子 · devenv.cn</span>
     </div>
   </footer>
 </template>

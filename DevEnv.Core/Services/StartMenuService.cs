@@ -13,7 +13,7 @@ public sealed class StartMenuService
     public const string ManagedFolderName = "燧岚开发盒子";
 
     /// <summary>历史托管目录名；启动时迁入新目录，并从开始菜单页排除。</summary>
-    private static readonly string[] LegacyManagedFolderNames = ["FireNeb DevEnv", "程序盒子"];
+    private static readonly string[] LegacyManagedFolderNames = ["Fireneb DevEnv", "Fireneb DevEnv.CN", "程序盒子"];
 
     private static readonly TimeSpan CacheLifetime = TimeSpan.FromMinutes(5);
 

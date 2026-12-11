@@ -1,6 +1,6 @@
 # 版本发布
 
-DevEnv 通过 [GitHub Releases](https://github.com/pengcunfu/devenv.cn/releases) 以 **便携 zip + 自研自更新** 分发 Windows 64 位版本。
+燧岚开发盒子通过 [GitHub Releases](https://github.com/pengcunfu/devenv.cn/releases) 以 **便携 zip + 自研自更新** 分发 Windows 64 位版本。
 
 ::: tip 最新版本下载
 当前版本 **v1.3.1**，仓库已公开。
@@ -19,7 +19,7 @@ DevEnv 通过 [GitHub Releases](https://github.com/pengcunfu/devenv.cn/releases)
 1. 打开 [Releases](https://github.com/pengcunfu/devenv.cn/releases)
 2. 下载 `DevEnv-<ver>-win-x64-setup.exe` 并运行
 3. 按向导安装到当前用户目录（`%LOCALAPPDATA%\Programs\DevEnv`），无需管理员权限；可选择创建桌面快捷方式
-4. 从开始菜单或桌面快捷方式启动 `燧岚开发盒子`
+4. 从开始菜单或桌面快捷方式启动燧岚开发盒子
 
 安装程序会检测 .NET 10 Desktop Runtime，缺失时可一键打开下载页；卸载时默认保留 `文档\FNSoftware` 下的用户数据。
 

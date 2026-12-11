@@ -1,6 +1,6 @@
 # 开源协议
 
-燧岚开发盒子（品牌 [FireNeb](https://fireneb.com)）以 **Apache License 2.0** 开源，版权归 [pengcunfu](https://github.com/pengcunfu) 所有，归属声明见 [NOTICE](https://github.com/pengcunfu/devenv.cn/blob/master/NOTICE)。
+燧岚开发盒子（品牌 燧岚）以 **Apache License 2.0** 开源，版权归 [pengcunfu](https://github.com/pengcunfu) 所有，归属声明见 [NOTICE](https://github.com/pengcunfu/devenv.cn/blob/master/NOTICE)。
 
 ## 你可以
 

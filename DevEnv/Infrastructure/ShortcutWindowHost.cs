@@ -29,7 +29,34 @@ public static class ShortcutWindowHost
     /// </summary>
     public static void Prewarm()
     {
+        StartupTrace.Mark("prewarm: ensure window");
         EnsureWindow().Prewarm();
+        StartupTrace.Mark("prewarm: window laid out");
+        StartBackgroundSync();
+    }
+
+    /// <summary>
+    /// 启动路径专用：等首次数据装载完成后再预热窗口，菜单在第一帧就是完整的。
+    /// 超时或装载失败也继续预热，不能因为数据慢而让主界面不出现。
+    /// </summary>
+    public static async Task PrewarmAsync()
+    {
+        StartupTrace.Mark("prewarm: ensure window");
+        var window = EnsureWindow();
+
+        StartupTrace.Mark("prewarm: await first data");
+        try
+        {
+            await window.FirstLoadCompleted.WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        catch (TimeoutException)
+        {
+            StartupTrace.Mark("prewarm: first data timeout");
+        }
+
+        StartupTrace.Mark("prewarm: first data ready");
+        window.Prewarm();
+        StartupTrace.Mark("prewarm: window laid out");
         StartBackgroundSync();
     }
 
@@ -71,6 +98,7 @@ public static class ShortcutWindowHost
             return _window;
 
         var window = new ShortcutsWindow();
+        StartupTrace.Mark("launcher window constructed");
         window.Closed += (_, _) =>
         {
             var app = Application.Current;

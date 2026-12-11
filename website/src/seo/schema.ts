@@ -3,10 +3,10 @@ import { absoluteUrl, siteName } from './useSeo'
 
 const publisher = {
   '@type': 'Organization',
-  name: 'FireNeb',
+  name: '燧岚',
   url: `${siteUrl}/`,
   logo: `${siteUrl}/logo.svg`,
-  sameAs: [repoUrl, 'https://fireneb.com'],
+  sameAs: [repoUrl],
 }
 
 export function websiteSchema(): Record<string, unknown> {
@@ -36,7 +36,7 @@ export function softwareSchema(version: string, description: string): Record<str
     license: 'https://www.apache.org/licenses/LICENSE-2.0',
     brand: {
       '@type': 'Brand',
-      name: 'FireNeb',
+      name: '燧岚',
     },
     inLanguage: 'zh-CN',
     offers: {

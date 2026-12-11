@@ -70,7 +70,7 @@ public partial class SigXorServiceView : UserControl
 
         DownloadSpeechModelButton.IsEnabled = !installed && !_modelDownloading;
         DeleteSpeechModelButton.IsEnabled = installed && !legacy && !_modelDownloading;
-        DeleteSpeechModelButton.ToolTip = legacy ? "当前复用的是旧版 SigXor 目录中的模型，无法在此删除。" : null;
+        DeleteSpeechModelButton.ToolTip = legacy ? "当前复用的是旧版数据目录中的模型，无法在此删除。" : null;
         OpenSpeechModelFolderButton.IsEnabled = true;
 
         bool ocrReady = OcrModelManager.IsReady;
@@ -87,7 +87,7 @@ public partial class SigXorServiceView : UserControl
         }
         DownloadOcrModelButton.IsEnabled = ocrEngineInstalled && !ocrReady && !_ocrModelDownloading;
         DeleteOcrModelButton.IsEnabled = ocrReady && !ocrLegacy && !_ocrModelDownloading;
-        DeleteOcrModelButton.ToolTip = ocrLegacy ? "当前复用的是旧版 SigXor 目录中的模型，无法在此删除。" : null;
+        DeleteOcrModelButton.ToolTip = ocrLegacy ? "当前复用的是旧版数据目录中的模型，无法在此删除。" : null;
         OpenOcrModelFolderButton.IsEnabled = true;
 
         bool running = _voiceService?.IsRunning == true;
@@ -431,7 +431,7 @@ public partial class SigXorServiceView : UserControl
     {
         _modelMigrating = true;
         RefreshServiceUi();
-        ServiceStatusText.Text = "正在从旧版 SigXor 迁移模型...";
+        ServiceStatusText.Text = "正在从旧版数据目录迁移模型...";
 
         var progress = new Progress<string>(message => ServiceStatusText.Text = message);
         Action<string> report = ((IProgress<string>)progress).Report;
@@ -440,7 +440,7 @@ public partial class SigXorServiceView : UserControl
         {
             bool speech = await SpeechModelManager.MigrateFromLegacyAsync(report);
             bool ocr = await OcrModelManager.MigrateFromLegacyAsync(report);
-            result = speech || ocr ? "模型迁移完成" : "未找到可迁移的 SigXor 模型";
+            result = speech || ocr ? "模型迁移完成" : "未找到可迁移的旧版模型";
         }
         catch (Exception ex)
         {

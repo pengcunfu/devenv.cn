@@ -103,7 +103,7 @@
             </StackPanel>
         </Border>
 
-        <Button x:Name="MigrateLegacyModelsButton" Content="从旧版 SigXor 迁移模型（语音 + OCR）"
+        <Button x:Name="MigrateLegacyModelsButton" Content="从旧版数据目录迁移模型（语音 + OCR）"
                 Click="OnMigrateLegacyModelsClick" Padding="12,4" Margin="0,0,0,12"
                 HorizontalAlignment="Left"/>
         <TextBlock x:Name="ServiceUsageHintText" Style="{DynamicResource PageHintStyle}" TextWrapping="Wrap"

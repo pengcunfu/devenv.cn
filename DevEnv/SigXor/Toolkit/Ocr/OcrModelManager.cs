@@ -200,7 +200,7 @@ public static class OcrModelManager
     {
         if (GetActiveModelSet() is not null && !IsUsingLegacy)
         {
-            status?.Invoke("OCR 模型已在 SigXor 数据目录");
+            status?.Invoke("OCR 模型已就绪");
             return true;
         }
 
@@ -246,7 +246,7 @@ public static class OcrModelManager
 
             if (!migrated)
             {
-                status?.Invoke("未找到可迁移的旧版 SigXor OCR 模型");
+                status?.Invoke("未找到可迁移的旧版 OCR 模型");
                 return false;
             }
 
@@ -282,7 +282,7 @@ public static class OcrModelManager
 
         if (set.IsLegacy)
         {
-            error = "当前复用的是旧版 SigXor 数据目录中的 OCR 模型，未删除。请在该目录中手动清理。";
+            error = "当前复用的是旧版数据目录中的 OCR 模型，未删除。请在该目录中手动清理。";
             return false;
         }
 
@@ -403,7 +403,7 @@ public static class OcrModelManager
 
                 using var client = new HttpClient { Timeout = TimeSpan.FromMinutes(30) };
                 client.DefaultRequestHeaders.UserAgent.ParseAdd(
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SigXor/1.2");
+                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) DevEnv/1.2");
                 client.DefaultRequestHeaders.Accept.ParseAdd("*/*");
                 using var response = await client.GetAsync(
                     url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);

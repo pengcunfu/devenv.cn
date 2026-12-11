@@ -123,7 +123,7 @@ const steps = [
         <div class="hero-copy">
           <p class="eyebrow">
             <span class="pulse"></span>
-            FireNeb · v{{ version }} · Apache 2.0 开源 · Windows 10+
+            燧岚 · v{{ version }} · Apache 2.0 开源 · Windows 10+
           </p>
           <h1>
             <span class="hero-name">燧岚开发盒子</span>
@@ -235,7 +235,7 @@ const steps = [
           <div class="download-card-head">
             <img src="/logo.svg" alt="" width="44" height="44" />
             <div>
-              <strong>DevEnv-win-Setup.exe</strong>
+              <strong>DevEnv-{{ version }}-win-x64-setup.exe</strong>
               <span>Windows x64 · v{{ version }}</span>
             </div>
           </div>

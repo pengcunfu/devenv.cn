@@ -15,8 +15,8 @@ public sealed partial class TextDiffViewModel : ObservableObject
 
     public TextDiffViewModel()
     {
-        LeftText = "DevEnv 1.2.0\r\n支持表格视图\r\n支持卡片视图\r\n主题跟随系统";
-        RightText = "DevEnv 1.3.0\r\n支持表格视图\r\n支持列表视图\r\n主题跟随系统\r\n新增文本对比工具";
+        LeftText = "燧岚开发盒子 1.2.0\r\n支持表格视图\r\n支持卡片视图\r\n主题跟随系统";
+        RightText = "燧岚开发盒子 1.3.0\r\n支持表格视图\r\n支持列表视图\r\n主题跟随系统\r\n新增文本对比工具";
     }
 
     public ObservableCollection<DiffLine> Lines { get; } = [];

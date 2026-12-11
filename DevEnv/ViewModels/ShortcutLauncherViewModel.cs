@@ -248,6 +248,15 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
     private int _reloadGeneration;
     private int _refreshGeneration;
 
+    /// <summary>最近一次请求重建的时间：窗口显示时据此合并预热带出的重复加载。</summary>
+    private DateTime _lastReloadRequestedUtc = DateTime.MinValue;
+
+    /// <summary>首次数据装载完成（成功 / 失败都会完成），供启动预热在显示前等待。</summary>
+    private readonly TaskCompletionSource<bool> _firstLoadCompleted =
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    public Task FirstLoadCompleted => _firstLoadCompleted.Task;
+
     /// <summary>快捷方式数据（应用 / 文件夹 / 网站）是否正在后台加载。</summary>
     private bool _shortcutDataLoading;
 
@@ -483,10 +492,30 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
     /// 重新读取本地应用 / 文件夹 / 网站与两个工具文件夹；启动器每次打开都调用，保证其他入口的改动可见。
     /// 数据在后台线程读取，图标分批补齐；<paramref name="forceStartMenuRefresh"/> 为 true 时重新扫描开始菜单。
     /// </summary>
-    public void Reload(bool forceStartMenuRefresh = false) => _ = ReloadAsync(forceStartMenuRefresh);
+    public void Reload(bool forceStartMenuRefresh = false)
+    {
+        _lastReloadRequestedUtc = DateTime.UtcNow;
+        _ = ReloadAsync(forceStartMenuRefresh);
+    }
+
+    /// <summary>
+    /// 窗口每次显示时调用：刚在构造 / 预热阶段重建过就直接复用那次结果，
+    /// 避免同一次启动里发起两遍后台读取与菜单重建。
+    /// </summary>
+    public void ReloadIfStale(TimeSpan minAge)
+    {
+        if (DateTime.UtcNow - _lastReloadRequestedUtc < minAge)
+        {
+            StartupTrace.Mark("reload: skipped (recent)");
+            return;
+        }
+
+        Reload();
+    }
 
     private async Task ReloadAsync(bool forceStartMenuRefresh)
     {
+        StartupTrace.Mark("reload: begin");
         var generation = Interlocked.Increment(ref _reloadGeneration);
         SetShortcutDataLoading(true);
 
@@ -494,6 +523,7 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         try
         {
             payload = await Task.Run(() => BuildShortcutPayload(_fixedPage)).ConfigureAwait(false);
+            StartupTrace.Mark("reload: data built");
         }
         catch (Exception ex)
         {
@@ -502,31 +532,54 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
                 await RunOnUiAsync(() => Message = ex.Message).ConfigureAwait(false);
                 SetShortcutDataLoading(false);
             }
+            _firstLoadCompleted.TrySetResult(false);
             return;
         }
 
         if (generation != _reloadGeneration)
             return;
 
-        await RunOnUiAsync(() =>
+        try
         {
-            ApplyShortcutPayload(payload);
-            _suspendRefresh = false;
-            NotifyEditableChanged();
-            UpdateEmptyText();
-            if (_fixedPage == StartMenuPage
-                && (forceStartMenuRefresh || _startMenuItems.Count == 0))
+            await RunOnUiAsync(() =>
             {
-                BeginStartMenuLoad(forceStartMenuRefresh);
-            }
-            else
+                ApplyShortcutPayload(payload);
+                _suspendRefresh = false;
+                NotifyEditableChanged();
+                UpdateEmptyText();
+                if (_fixedPage == StartMenuPage
+                    && (forceStartMenuRefresh || _startMenuItems.Count == 0))
+                {
+                    BeginStartMenuLoad(forceStartMenuRefresh);
+                }
+                else
+                {
+                    RebuildStartMenuTiles();
+                    RebuildAllItems();
+                }
+                Refresh();
+                StartupTrace.Mark("reload: refresh");
+                SetShortcutDataLoading(false);
+                StartupTrace.Mark("reload: menus applied");
+            }).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            StartupTrace.Mark("reload: apply failed");
+            try
             {
-                RebuildStartMenuTiles();
-                RebuildAllItems();
+                await RunOnUiAsync(() => Message = ex.Message).ConfigureAwait(false);
             }
-            Refresh();
-            SetShortcutDataLoading(false);
-        }).ConfigureAwait(false);
+            catch
+            {
+                // 窗口已关闭等：不再处理
+            }
+        }
+        finally
+        {
+            // 预热在显示前等待这个任务；任何异常都必须让它完成，否则启动会被拖到超时。
+            _firstLoadCompleted.TrySetResult(true);
+        }
 
         if (generation != _reloadGeneration)
             return;
@@ -685,10 +738,15 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
 
         _layout = payload.Layout;
         RebuildTiles();
+        StartupTrace.Mark("reload: tiles");
         RebuildAllItems();
+        StartupTrace.Mark("reload: all items");
         RebuildSystemToolMenus();
+        StartupTrace.Mark("reload: system menus");
         RebuildBuiltinToolMenus();
+        StartupTrace.Mark("reload: builtin menus");
         RebuildUtilityToolMenus();
+        StartupTrace.Mark("reload: utility menus");
 
         // 快速访问带来的增删只在底部提示一次；纯补标记不打扰用户
         if (payload.QuickAccess is { Succeeded: true } qa && qa.Imported + qa.Removed > 0)

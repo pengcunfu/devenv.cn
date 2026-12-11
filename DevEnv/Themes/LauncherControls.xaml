@@ -100,7 +100,7 @@
                     <Grid Visibility="{Binding IsGroup, Converter={StaticResource FalseToVisibility}}">
                         <Image Width="48"
                                Height="48"
-                               Source="{Binding IconPath, Converter={StaticResource PathToImage}}"
+                               Source="{Binding IconPath, Converter={StaticResource PathToImage}, ConverterParameter=96}"
                                Stretch="Uniform"
                                RenderOptions.BitmapScalingMode="HighQuality"
                                Visibility="{Binding HasIcon, Converter={StaticResource TrueToVisibility}}" />
@@ -135,7 +135,7 @@
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid Width="18" Height="18" Margin="1">
-                                    <Image Source="{Binding IconPath, Converter={StaticResource PathToImage}}"
+                                    <Image Source="{Binding IconPath, Converter={StaticResource PathToImage}, ConverterParameter=96}"
                                            Stretch="Uniform"
                                            RenderOptions.BitmapScalingMode="HighQuality"
                                            Visibility="{Binding HasIcon, Converter={StaticResource TrueToVisibility}}" />

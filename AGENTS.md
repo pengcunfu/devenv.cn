@@ -5,7 +5,7 @@
 
 ## 项目是什么
 
-**DevEnv**（产品显示名「燧岚开发盒子」，品牌 FireNeb）是 Windows 桌面工具：.NET 10 + 原生 WPF 界面，把开发环境管理和几个自研小工具收进同一个壳。只有熔岩翻译窗内嵌 WebView2（DOM 填充需要真实浏览器）。解决方案文件是 `DevEnv.sln`。
+**DevEnv**（产品显示名「燧岚开发盒子」）是 Windows 桌面工具：.NET 10 + 原生 WPF 界面，把开发环境管理和几个自研小工具收进同一个壳。只有熔岩翻译窗内嵌 WebView2（DOM 填充需要真实浏览器）。解决方案文件是 `DevEnv.sln`。
 
 | 路径 | 角色 |
 |------|------|
@@ -105,6 +105,16 @@
 - 托盘入口：**单击托盘图标 = 显示主窗口（启动器）**（`TrayIconHost.MouseClick` → `MainWindowRequested` → `ShortcutWindowHost.Open()`），与右键「显示主窗口」、`Ctrl+Alt+D`、二次启动一致。**设置**从主窗口菜单「设置(_O)」进入；**熔岩翻译 / 熔岩剪贴板 / 文件快速预览 / 区域截图**仍在托盘右键；**不要**再加「启动器…」「启动语音服务」「停止语音服务」「语音与截屏设置…」（语音与截屏只在设置页）。**快捷应用**（SigXor `LauncherWindow`）已移除；启动器类名 `ShortcutsWindow` / `ShortcutWindowHost` 保持不变。
 - 与 SigXor 的 `GlobalHotkeyService` 是两个独立钩子，互不影响。
 
+### 性能与诊断
+
+- **启动追踪**：`DEVENV_STARTUP_TRACE=1` 会把各启动阶段耗时、工作集 / 私有内存写入 `%LOCALAPPDATA%\DevEnv\startup.log`（每次启动覆盖）。排查启动或内存问题先用它拿基线，不要靠肉眼猜。
+- **全局热键宿主是消息窗口**：`EnsureHotkeyHost` 用 `HwndSource` + `HWND_MESSAGE`，不要改回隐藏的 WPF `Window`；后者会多一次窗口模板 / 合成器初始化，实测多约 130 ms。
+- **剪贴板是事件驱动**：`ClipboardWatcher` 用 `AddClipboardFormatListener` / `WM_CLIPBOARDUPDATE`，事件路径保留 2 秒兜底轮询；大图 PNG 编码在线程池执行，编码完成后再回到 UI 线程触发 `Captured`。不要恢复 400 ms 常驻轮询或把编码放回 UI 线程。
+- **启动器图标按显示尺寸解码**：`FilePathToImageConverter` 的 `ConverterParameter=96` 让 256px 缓存图标按 96px 解码，并按 48 MB / 512 项做 LRU。新增图标使用时不要传 `DecodePixelWidth` 之外的值，也不要去掉上限。
+- **语音引擎空闲释放**：语音服务启动后连续 10 分钟无操作会释放模型（实测约 300 MB），下一次按语音键自动重新加载；按住不放时，加载完成后会继续进入录音。`DEVENV_VOICE_IDLE_SECONDS` 可把 10 分钟改成更短的时间用于自检，`DEVENV_DISABLE_VOICE_AUTOSTART=1` 可跳过启动预加载。
+- **注入按键**：`DEVENV_ALLOW_INJECTED_HOTKEYS=1` 只用于自动化验证热键链路；默认忽略 `LLKHF_INJECTED`，避免程序自己注入文字时再次触发热键。
+- **发布瘦身**：`DevEnv.csproj` 的 `RemoveOptionalComponentsFromPublish` 会剔除可选组件资产与 TraceEvent 的 arm64 / x86 原生副本。不要为了“完整性”把它们加回基础包；组件 zip 仍用 `-p:DevEnvIncludeOptionalComponents=true` 完整发布。
+
 ## 常用命令
 
 ```bash
@@ -131,7 +141,7 @@ make deploy-web                   # 官网 / 文档站构建并部署到 Cloudfl
 3. **`Makefile` 必须保持纯 ASCII**。GNU Make 在 Windows 上会转码 makefile 里的非 ASCII 文本，UTF-8 注释和字符串在 `make help` 里会变成乱码。自检：`LC_ALL=C grep -c '[^ -~\t]' Makefile` 结果必须是 `0`。中文说明写到脚本或文档里，不要写进 Makefile。
 4. **版本号有三处单一事实来源，必须同改**：`VERSION`、`DevEnv/DevEnv.csproj`（`Version` / `AssemblyVersion` / `FileVersion` / `InformationalVersion`，后两者形如 `X.Y.Z.0`）、`CHANGELOG.md` 里的 `## [x.y.z] - 日期`。改完跑 `make verify`；CI 会重复校验同一件事，不一致就构建失败。
 5. **构建产物保留在各项目目录**。使用 .NET SDK 默认的 `<项目目录>/bin/`、`<项目目录>/obj/`，不要通过 `Directory.Build.props` 或 csproj 重定向到仓库根目录；仓库不保留 `global.json`，使用本机安装且支持 .NET 10 的 SDK。根目录的 `Directory.Build.props` 只放跨项目共用的构建开关（当前只有本机 `NuGetAudit=false`，CI 仍开启审计），不要在里面重定向输出目录。
-6. **品牌、显示名与程序标识不是一回事**：品牌名为 **FireNeb**；界面文案 / `Product` / 托盘 / **程序集名 / 进程名 / 产物** 都是「燧岚开发盒子」（产出 `燧岚开发盒子.exe`，代码里用 `DevEnv.Core.HostIdentity` 取文件名，不要另写字面量）；项目目录仍为 `DevEnv` / `DevEnv.Core`，命名空间为 `DevEnv.Host` / `DevEnv.Core`；**用户数据目录、本地缓存、Release 资产前缀、仓库与域名继续用 `DevEnv`**（`文档\FNSoftware\DevEnv`、`%LOCALAPPDATA%\DevEnv`）。旧版用户数据在 `文档\FNSoftware\DevBox` 时，启动时会迁入 `data.json` / `icons`。
+6. **品牌、显示名与程序标识**：产品显示名为 **燧岚开发盒子**（域名 devenv.cn）；界面文案 / `Product` / 托盘 / 关于页 / 安装器 / **程序集名 / 进程名 / 产物** 全部是 `燧岚开发盒子`（产出 `燧岚开发盒子.exe`，代码里用 `DevEnv.Core.HostIdentity` 取文件名，不要另写字面量）。上一版曾用 `Fireneb DevEnv`，该名称只作为升级迁移名称保留，**已安装 `Fireneb DevEnv.exe` 的用户无法跨文件名自动更新，需要一次性下载新包**。项目目录仍为 `DevEnv` / `DevEnv.Core`，命名空间为 `DevEnv.Host` / `DevEnv.Core`；**用户数据目录、本地缓存、Release 资产前缀、仓库与域名继续用 `DevEnv`**（`文档\FNSoftware\DevEnv`、`%LOCALAPPDATA%\DevEnv`）。旧版用户数据在 `文档\FNSoftware\DevBox` 时，启动时会迁入 `data.json` / `icons`。
 7. **构建产物不入库**。`website/` 的 `.gitignore` 已忽略 `node_modules`、`dist` 等；`DevEnv.Core/LavaEnv/Resources/tools/7zr.exe` 与 `DevEnv/Resources/apps/*.exe`（内嵌的 WxMedia 与 WiFi 密码查看器）是**故意入库**的例外：前者让 CI 全新克隆也能解压 7z / tar.gz，后者由 `scripts/build-bundled-tools.ps1` 预编译后随主 exe 发布，`.NET` 构建流程不负责编译它们。
 8. **全局热键跟随宿主生命周期**：主窗句柄就绪后注册，窗口关闭时释放；句柄重建时需 `Rebind` 补注册。
 9. **改功能就同步文档**：模块级改动更新 `website/guide/` 下对应指南与 `CHANGELOG.md`；发版流程见 `website/guide/releases.md`。

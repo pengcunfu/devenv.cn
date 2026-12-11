@@ -1,6 +1,9 @@
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Windows.Interop;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 using WpfClipboard = System.Windows.Clipboard;
 
 namespace DevEnv.Host.Infrastructure;
@@ -13,25 +16,120 @@ public sealed record ClipboardCapture(string Kind, string? Text, byte[]? PngByte
 }
 
 /// <summary>
-/// 剪贴板轮询（WPF 主线程即 STA，直接用 System.Windows.Clipboard，无需 WinForms 剪贴板）。
-/// 400ms 一次，与历史版本节奏一致；重复内容按签名丢弃。
+/// 剪贴板监听：优先用 <c>WM_CLIPBOARDUPDATE</c> 事件，避免 400ms 定时轮询常驻占用 UI 线程。
+/// 事件路径失败时回退到原来的 400ms 轮询；事件路径成功时仍保留 2 秒兜底轮询，
+/// 防止极少数窗口消息丢失导致漏记。重复内容按签名丢弃。
 /// </summary>
 internal sealed class ClipboardWatcher : IDisposable
 {
-    private readonly System.Windows.Threading.DispatcherTimer _timer;
+    private const int WM_CLIPBOARDUPDATE = 0x031D;
+    private static readonly IntPtr HwndMessage = new(-3);
+
+    private readonly Dispatcher _dispatcher = Dispatcher.CurrentDispatcher;
+    private readonly DispatcherTimer _fallbackTimer;
+    private readonly HwndSource? _messageWindow;
+    private readonly HwndSource? _listeningWindow;
+
     private string? _lastSignature;
+    private bool _pollScheduled;
+    private bool _encodingImage;
+    private bool _imagePollPending;
+    private bool _disposed;
 
     /// <summary>捕获到新内容时触发（已在 UI 线程）。</summary>
     public event Action<ClipboardCapture>? Captured;
 
-    public ClipboardWatcher()
+    /// <param name="host">
+    /// 复用的消息窗口（宿主的全局热键 HwndSource）。传 null 时自建消息窗口。
+    /// 复用可以少创建一个 HwndSource，启动更快。
+    /// </param>
+    public ClipboardWatcher(HwndSource? host = null)
     {
-        _timer = new System.Windows.Threading.DispatcherTimer
+        if (host is not null)
         {
-            Interval = TimeSpan.FromMilliseconds(400),
+            _listeningWindow = host;
+        }
+        else
+        {
+            _messageWindow = CreateMessageWindow();
+            _listeningWindow = _messageWindow;
+        }
+
+        bool listening = _listeningWindow is not null
+                         && AddClipboardFormatListener(_listeningWindow.Handle);
+
+        if (listening)
+        {
+            _listeningWindow!.AddHook(WndProc);
+        }
+        else
+        {
+            if (_messageWindow is not null)
+            {
+                _messageWindow.Dispose();
+                _messageWindow = null;
+            }
+            _listeningWindow = null;
+        }
+
+        // 事件驱动时用 2 秒兜底；注册失败时保留原来的 400ms 节奏。
+        _fallbackTimer = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
+        {
+            Interval = listening
+                ? TimeSpan.FromSeconds(2)
+                : TimeSpan.FromMilliseconds(400),
         };
-        _timer.Tick += (_, _) => Poll();
-        _timer.Start();
+        _fallbackTimer.Tick += OnFallbackTick;
+        _fallbackTimer.Start();
+
+        // 与旧实现一致：启动后先读一次当前剪贴板。
+        SchedulePoll();
+    }
+
+    private static HwndSource? CreateMessageWindow()
+    {
+        try
+        {
+            return new HwndSource(new HwndSourceParameters("DevEnvClipboardListener")
+            {
+                ParentWindow = HwndMessage,
+                WindowStyle = 0,
+                Width = 0,
+                Height = 0,
+            });
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        if (msg == WM_CLIPBOARDUPDATE)
+            SchedulePoll();
+        return IntPtr.Zero;
+    }
+
+    private void OnFallbackTick(object? sender, EventArgs e) => SchedulePoll();
+
+    /// <summary>
+    /// 合并同一轮里的多条剪贴板通知，并让出一次消息循环，等剪贴板所有者完成渲染。
+    /// </summary>
+    private void SchedulePoll()
+    {
+        if (_disposed || _pollScheduled)
+            return;
+
+        _pollScheduled = true;
+        _dispatcher.BeginInvoke(
+            new Action(() =>
+            {
+                _pollScheduled = false;
+                if (!_disposed)
+                    Poll();
+            }),
+            DispatcherPriority.Background);
     }
 
     private void Poll()
@@ -53,20 +151,81 @@ internal sealed class ClipboardWatcher : IDisposable
 
             if (WpfClipboard.ContainsImage())
             {
-                var png = EncodePng(WpfClipboard.GetImage());
-                if (png is null || png.Length == 0)
+                if (_encodingImage)
+                {
+                    // 上一张图还在后台编码：记下来，编码结束后再读一次最新剪贴板。
+                    _imagePollPending = true;
                     return;
-                var signature = "img:" + Convert.ToHexString(SHA256.HashData(png));
-                if (signature == _lastSignature)
+                }
+
+                var source = WpfClipboard.GetImage();
+                if (source is null)
                     return;
-                _lastSignature = signature;
-                Captured?.Invoke(new ClipboardCapture("image", null, png) { Signature = signature });
+
+                try
+                {
+                    source.Freeze(); // 冻结后可以安全地交给后台线程编码
+                }
+                catch
+                {
+                    return;
+                }
+
+                _encodingImage = true;
+                _ = Task.Run(() => EncodeImageInBackground(source));
             }
         }
         catch
         {
             // 剪贴板被其它进程占用：下一轮重试
         }
+    }
+
+    /// <summary>
+    /// PNG 编码（大图可能几十毫秒到数百毫秒）放到线程池，避免阻塞 UI 线程；
+    /// 编码完成后再回到 UI 线程做去重与分发，保持 <see cref="Captured"/> 的线程约定。
+    /// </summary>
+    private void EncodeImageInBackground(BitmapSource source)
+    {
+        byte[]? png = null;
+        try
+        {
+            png = EncodePng(source);
+        }
+        catch
+        {
+            // 忽略，下面统一收尾
+        }
+
+        _dispatcher.BeginInvoke(
+            new Action(() =>
+            {
+                _encodingImage = false;
+                if (_disposed)
+                    return;
+
+                try
+                {
+                    if (png is { Length: > 0 })
+                    {
+                        var signature = "img:" + Convert.ToHexString(SHA256.HashData(png));
+                        if (signature != _lastSignature)
+                        {
+                            _lastSignature = signature;
+                            Captured?.Invoke(new ClipboardCapture("image", null, png) { Signature = signature });
+                        }
+                    }
+                }
+                finally
+                {
+                    if (_imagePollPending)
+                    {
+                        _imagePollPending = false;
+                        SchedulePoll();
+                    }
+                }
+            }),
+            DispatcherPriority.Background);
     }
 
     private static byte[]? EncodePng(BitmapSource? source)
@@ -89,7 +248,27 @@ internal sealed class ClipboardWatcher : IDisposable
 
     public void Dispose()
     {
-        _timer.Stop();
-        _timer.Tick -= (_, _) => Poll();
+        if (_disposed)
+            return;
+        _disposed = true;
+
+        _fallbackTimer.Stop();
+        _fallbackTimer.Tick -= OnFallbackTick;
+
+        if (_listeningWindow is not null)
+        {
+            RemoveClipboardFormatListener(_listeningWindow.Handle);
+            _listeningWindow.RemoveHook(WndProc);
+        }
+
+        _messageWindow?.Dispose();
     }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AddClipboardFormatListener(IntPtr hwnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
 }

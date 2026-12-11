@@ -1,6 +1,6 @@
 # 燧岚开发盒子
 
-FireNeb 出品的 Windows 开发环境管理工具。产品显示名、程序集名与进程名均为 **燧岚开发盒子**（`燧岚开发盒子.exe`），发布资产前缀仍为 **DevEnv**，官网/文档域名 **devenv.cn**。
+燧岚出品的 Windows 开发环境管理工具。产品显示名、程序集名与进程名均为 **燧岚开发盒子**（`燧岚开发盒子.exe`）；发布资产前缀仍为 **DevEnv**，官网/文档域名 **devenv.cn**。已安装 `Fireneb DevEnv.exe` 的旧版无法跨文件名自动更新，需要一次性下载新包迁移。
 
 [![Release](https://github.com/pengcunfu/devenv.cn/actions/workflows/release.yml/badge.svg)](https://github.com/pengcunfu/devenv.cn/actions/workflows/release.yml)
 [![Version](https://img.shields.io/github/v/release/pengcunfu/devenv.cn?label=release)](https://github.com/pengcunfu/devenv.cn/releases/latest)
@@ -9,7 +9,7 @@ FireNeb 出品的 Windows 开发环境管理工具。产品显示名、程序集
 
 Windows 上的开发环境管理工具：应用与服务集中管理、熔岩绿色版环境、熔岩网页翻译、网络监控、进程监控、服务监控、熔岩剪贴板、文件解锁与粉碎、C 盘清理、正则测试、文本对比、批量重命名、颜色工具、系统信息，以及内嵌的 WxImage 图片查看器、WxMusic 音乐播放器、WxVideo 视频播放器、WxNote 记事本与 WiFi 密码查看器。
 
-**当前版本：1.3.1** · 品牌：[FireNeb](https://fireneb.com) · 开源协议：[Apache License 2.0](LICENSE)
+**当前版本：1.3.1** · 品牌：燧岚 · 开源协议：[Apache License 2.0](LICENSE)
 
 ## 下载与更新
 

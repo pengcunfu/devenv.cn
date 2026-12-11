@@ -40,7 +40,7 @@ public partial class VoiceOverlayWindow : Window
 
     public void ShowRecording()
     {
-        StatusText.Text = "SigXor 聆听中";
+        StatusText.Text = "燧岚开发盒子聆听中";
         ShowOverlay();
         _waveTimer.Start();
     }

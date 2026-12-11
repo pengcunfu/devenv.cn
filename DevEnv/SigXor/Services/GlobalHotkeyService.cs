@@ -16,6 +16,12 @@ public sealed class GlobalHotkeyService : IDisposable
     private const int WM_SYSKEYUP = 0x0105;
     private const uint LLKHF_INJECTED = 0x10;
 
+    /// <summary>仅自检使用：允许 SendInput / keybd_event 注入的按键进入热键路由。</summary>
+    private static readonly bool AllowInjectedHotkeys = string.Equals(
+        Environment.GetEnvironmentVariable("DEVENV_ALLOW_INJECTED_HOTKEYS"),
+        "1",
+        StringComparison.Ordinal);
+
     private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
 
     private readonly LowLevelKeyboardProc _proc;
@@ -67,7 +73,9 @@ public sealed class GlobalHotkeyService : IDisposable
             var data = Marshal.PtrToStructure<KbdLlHookStruct>(lParam);
             bool injected = (data.flags & LLKHF_INJECTED) != 0;
 
-            if (!injected)
+            // 默认忽略注入按键，避免自己注入文字时再次触发热键；
+            // DEVENV_ALLOW_INJECTED_HOTKEYS=1 仅用于自动化自检。
+            if (!injected || AllowInjectedHotkeys)
             {
                 Volatile.Write(ref _lastEventTick, Environment.TickCount64);
                 bool isDown = wParam == (IntPtr)WM_KEYDOWN || wParam == (IntPtr)WM_SYSKEYDOWN;

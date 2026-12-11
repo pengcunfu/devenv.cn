@@ -88,52 +88,58 @@ internal static class SingleInstance
         _fileCts = new CancellationTokenSource();
         var token = _fileCts.Token;
 
-        _ = Task.Run(() =>
+        _ = Task.Run(() => RunFileListenerAsync(dispatcher, onFiles, token), token);
+    }
+
+    /// <summary>
+    /// 异步等待文件转发管道。旧实现用 <c>GetAwaiter().GetResult()</c> 把线程池线程
+    /// 卡在 WaitForConnection 上，这里改为真正的异步等待，线程只在有连接时工作。
+    /// </summary>
+    private static async Task RunFileListenerAsync(
+        Dispatcher dispatcher,
+        Action<string[]> onFiles,
+        CancellationToken token)
+    {
+        while (!token.IsCancellationRequested)
         {
-            while (!token.IsCancellationRequested)
+            try
             {
+                using var pipe = new NamedPipeServerStream(
+                    FilePipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                await pipe.WaitForConnectionAsync(token).ConfigureAwait(false);
+
+                byte[] lenBytes = new byte[4];
+                await pipe.ReadExactlyAsync(lenBytes, token).ConfigureAwait(false);
+
+                int length = BitConverter.ToInt32(lenBytes, 0);
+                if (length <= 0 || length > 1024 * 1024)
+                    continue;
+
+                byte[] payload = new byte[length];
+                await pipe.ReadExactlyAsync(payload, token).ConfigureAwait(false);
+
+                string text = System.Text.Encoding.UTF8.GetString(payload);
+                string[] paths = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                if (paths.Length > 0)
+                    await dispatcher.InvokeAsync(() => onFiles(paths), DispatcherPriority.Normal);
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+            catch
+            {
+                // 管道被占用 / 断开：等下一轮
                 try
                 {
-                    using var pipe = new NamedPipeServerStream(
-                        FilePipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
-                    pipe.WaitForConnectionAsync(token).GetAwaiter().GetResult();
-
-                    byte[] lenBytes = new byte[4];
-                    if (pipe.Read(lenBytes, 0, 4) == 4)
-                    {
-                        int length = BitConverter.ToInt32(lenBytes, 0);
-                        if (length > 0 && length <= 1024 * 1024)
-                        {
-                            byte[] payload = new byte[length];
-                            int read = 0;
-                            while (read < length)
-                            {
-                                int n = pipe.Read(payload, read, length - read);
-                                if (n <= 0) break;
-                                read += n;
-                            }
-
-                            if (read == length)
-                            {
-                                string text = System.Text.Encoding.UTF8.GetString(payload);
-                                string[] paths = text.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-                                if (paths.Length > 0)
-                                    dispatcher.InvokeAsync(() => onFiles(paths), DispatcherPriority.Normal);
-                            }
-                        }
-                    }
+                    await Task.Delay(200, token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
                     break;
                 }
-                catch
-                {
-                    // 管道被占用 / 断开：等下一轮
-                    try { Task.Delay(200, token).GetAwaiter().GetResult(); } catch { break; }
-                }
             }
-        }, token);
+        }
     }
 
     /// <summary>后台等待唤醒事件，命中后经 <paramref name="dispatcher"/> 回到 UI 线程执行。</summary>

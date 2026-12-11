@@ -56,7 +56,7 @@ const jsonLd = computed(() => {
 })
 
 useSeo({
-  title: computed(() => (doc.value ? `${doc.value.title} · DevEnv 文档` : '文档 · DevEnv')),
+  title: computed(() => (doc.value ? `${doc.value.title} · 燧岚开发盒子文档` : '文档 · 燧岚开发盒子')),
   description: seoDescription,
   path: computed(() => route.path),
   type: 'article',

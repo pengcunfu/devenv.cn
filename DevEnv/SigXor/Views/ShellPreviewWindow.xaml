@@ -7,7 +7,7 @@
         Topmost="True" ShowInTaskbar="True" Width="960" Height="680"
         WindowStartupLocation="Manual" PreviewKeyDown="OnPreviewKeyDown"
         ResizeMode="NoResize"
-        Title="{Binding Preview.Title, FallbackValue=SigXor 预览}">
+        Title="{Binding Preview.Title, FallbackValue=燧岚开发盒子预览}">
     <Window.Resources>
         <DataTemplate DataType="{x:Type vm:TextContentViewModel}">
             <views:TextView/>

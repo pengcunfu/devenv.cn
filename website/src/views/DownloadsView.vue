@@ -50,8 +50,8 @@ const pagePath = computed(() =>
 
 const pageTitle = computed(() =>
   routeCategory.value
-    ? `${routeCategory.value.name} 下载 · 镜像、官网与 GitHub 地址 · DevEnv`
-    : '开发环境下载站 · Java、Python、Node.js 镜像加速 · DevEnv',
+    ? `${routeCategory.value.name} 下载 · 镜像、官网与 GitHub 地址 · 燧岚开发盒子`
+    : '开发环境下载站 · Java、Python、Node.js 镜像加速 · 燧岚开发盒子',
 )
 
 const pageDescription = computed(() =>
@@ -266,7 +266,7 @@ function isActive(category: DownloadCategory | null): boolean {
         </p>
         <p class="downloads-credit">
           ©
-          <a href="https://fireneb.com" target="_blank" rel="noopener noreferrer">FireNeb</a>
+          <a href="https://devenv.cn" target="_blank" rel="noopener noreferrer">燧岚</a>
           · 开发环境下载站
         </p>
       </footer>
