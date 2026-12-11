@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using DevEnv.Core.LavaEnv.Models;
 using DevEnv.Core.LavaEnv.Services;
@@ -14,7 +15,8 @@ namespace DevEnv.Host.Views;
 
 /// <summary>
 /// Hosts 编辑器：文本编辑 / 按条编辑双模式，输入时实时校验；
-/// 工具条提供定位文件、记事本、环境变量。宿主绑定 <see cref="Text"/> 读写全文。
+/// 顶部菜单栏提供保存、重新加载、记事本、环境变量，底部状态条显示保存状态与校验摘要。
+/// 宿主绑定 <see cref="Text"/> 读写全文，并处理 <see cref="SaveRequested"/> / <see cref="ReloadRequested"/>。
 /// </summary>
 public partial class HostsEditorView : UserControl
 {
@@ -27,13 +29,38 @@ public partial class HostsEditorView : UserControl
             FrameworkPropertyMetadataOptions.BindsTwoWayByDefault,
             OnTextChanged));
 
-    public static readonly DependencyProperty FooterActionsProperty = DependencyProperty.Register(
-        nameof(FooterActions),
-        typeof(object),
+    public static readonly DependencyProperty CanSaveProperty = DependencyProperty.Register(
+        nameof(CanSave),
+        typeof(bool),
+        typeof(HostsEditorView),
+        new PropertyMetadata(true));
+
+    public static readonly DependencyProperty StatusMessageProperty = DependencyProperty.Register(
+        nameof(StatusMessage),
+        typeof(string),
+        typeof(HostsEditorView),
+        new PropertyMetadata(string.Empty));
+
+    public static readonly DependencyProperty StatusMessageIsErrorProperty = DependencyProperty.Register(
+        nameof(StatusMessageIsError),
+        typeof(bool),
+        typeof(HostsEditorView),
+        new PropertyMetadata(false));
+
+    /// <summary>请求宿主保存（菜单「保存」与 Ctrl+S），由宿主写文件。</summary>
+    public static readonly RoutedEvent SaveRequestedEvent = EventManager.RegisterRoutedEvent(
+        nameof(SaveRequested),
+        RoutingStrategy.Bubble,
+        typeof(RoutedEventHandler),
         typeof(HostsEditorView));
 
-    private bool _issuesExpanded;
-    private bool _userToggledIssues;
+    /// <summary>请求宿主重新加载（菜单「重新加载」）。</summary>
+    public static readonly RoutedEvent ReloadRequestedEvent = EventManager.RegisterRoutedEvent(
+        nameof(ReloadRequested),
+        RoutingStrategy.Bubble,
+        typeof(RoutedEventHandler),
+        typeof(HostsEditorView));
+
     private bool _syncing;
     private bool _entryMode;
 
@@ -51,11 +78,37 @@ public partial class HostsEditorView : UserControl
         set => SetValue(TextProperty, value);
     }
 
-    /// <summary>底栏右侧操作区（保存 / 关闭等），由宿主注入。</summary>
-    public object? FooterActions
+    /// <summary>是否允许保存（只读时由宿主绑定为 false）。</summary>
+    public bool CanSave
     {
-        get => GetValue(FooterActionsProperty);
-        set => SetValue(FooterActionsProperty, value);
+        get => (bool)GetValue(CanSaveProperty);
+        set => SetValue(CanSaveProperty, value);
+    }
+
+    /// <summary>状态条左侧的保存状态文案，如“已保存”“可写（管理员）”。</summary>
+    public string StatusMessage
+    {
+        get => (string)GetValue(StatusMessageProperty);
+        set => SetValue(StatusMessageProperty, value);
+    }
+
+    /// <summary>为 true 时状态条文案用错误色显示。</summary>
+    public bool StatusMessageIsError
+    {
+        get => (bool)GetValue(StatusMessageIsErrorProperty);
+        set => SetValue(StatusMessageIsErrorProperty, value);
+    }
+
+    public event RoutedEventHandler SaveRequested
+    {
+        add => AddHandler(SaveRequestedEvent, value);
+        remove => RemoveHandler(SaveRequestedEvent, value);
+    }
+
+    public event RoutedEventHandler ReloadRequested
+    {
+        add => AddHandler(ReloadRequestedEvent, value);
+        remove => RemoveHandler(ReloadRequestedEvent, value);
     }
 
     public ObservableCollection<HostsEntry> Entries { get; }
@@ -82,6 +135,18 @@ public partial class HostsEditorView : UserControl
             ReloadEntriesFromText();
     }
 
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (CanSave && e.Key == Key.S && (Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            e.Handled = true;
+            RaiseSaveRequested();
+            return;
+        }
+
+        base.OnPreviewKeyDown(e);
+    }
+
     private void ValidateAndRender()
     {
         if (StatusText is null || Editor is null)
@@ -92,7 +157,11 @@ public partial class HostsEditorView : UserControl
         var hasIssues = issues.Count > 0;
 
         ToggleIssuesButton.Visibility = hasIssues ? Visibility.Visible : Visibility.Collapsed;
+        ToggleIssuesButton.Content = $"查看问题 ({issues.Count})";
         IssueList.ItemsSource = issues;
+
+        if (!hasIssues && IssuePopup is not null)
+            IssuePopup.IsOpen = false;
 
         if (string.IsNullOrWhiteSpace(Text))
         {
@@ -103,8 +172,8 @@ public partial class HostsEditorView : UserControl
         else
         {
             CountText.Text = Validation.EntryCount > 0
-                ? $"· {Validation.EntryCount} 条有效记录"
-                : "· 无有效记录";
+                ? $"{Validation.EntryCount} 条有效记录"
+                : "无有效记录";
 
             if (Validation.HasErrors)
             {
@@ -124,45 +193,23 @@ public partial class HostsEditorView : UserControl
                 StatusText.SetResourceReference(TextBlock.ForegroundProperty, "SuccessBrush");
             }
         }
-
-        if (!hasIssues)
-        {
-            _issuesExpanded = false;
-            _userToggledIssues = false;
-            IssueList.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        if (!_userToggledIssues)
-            _issuesExpanded = Validation.HasErrors;
-        ApplyIssuesVisibility();
     }
 
-    private void ApplyIssuesVisibility()
-    {
-        IssueList.Visibility = _issuesExpanded ? Visibility.Visible : Visibility.Collapsed;
-        ToggleIssuesButton.Content = _issuesExpanded
-            ? "收起问题"
-            : $"查看问题 ({Validation.Issues.Count})";
-    }
-
-    private void OnToggleIssuesClick(object sender, RoutedEventArgs e)
-    {
-        _userToggledIssues = true;
-        _issuesExpanded = !_issuesExpanded;
-        ApplyIssuesVisibility();
-    }
+    private void OnToggleIssuesClick(object sender, RoutedEventArgs e) =>
+        IssuePopup.IsOpen = !IssuePopup.IsOpen;
 
     private void OnIssueSelected(object sender, SelectionChangedEventArgs e)
     {
         if (IssueList.SelectedItem is not HostsValidationIssue issue)
             return;
 
+        IssuePopup.IsOpen = false;
+
         // 问题定位切回文本模式
         if (_entryMode)
         {
             FlushEntriesToText();
-            ModeTabs.SelectedIndex = 0;
+            SetEntryMode(false);
         }
 
         if (Editor.LineCount <= 0)
@@ -179,12 +226,8 @@ public partial class HostsEditorView : UserControl
         Dispatcher.BeginInvoke(new Action(() => IssueList.SelectedItem = null), DispatcherPriority.Background);
     }
 
-    private void OnModeTabChanged(object sender, SelectionChangedEventArgs e)
+    private void SetEntryMode(bool wantEntry)
     {
-        if (!ReferenceEquals(e.Source, ModeTabs) || ModeTabs is null)
-            return;
-
-        var wantEntry = ModeTabs.SelectedIndex == 1;
         if (wantEntry == _entryMode)
             return;
 
@@ -198,7 +241,20 @@ public partial class HostsEditorView : UserControl
             FlushEntriesToText();
             _entryMode = false;
         }
+
+        EntryPanel.Visibility = wantEntry ? Visibility.Visible : Visibility.Collapsed;
+        Editor.Visibility = wantEntry ? Visibility.Collapsed : Visibility.Visible;
+
+        if (TextViewMenuItem is not null && EntryViewMenuItem is not null)
+        {
+            TextViewMenuItem.IsChecked = !wantEntry;
+            EntryViewMenuItem.IsChecked = wantEntry;
+        }
     }
+
+    private void OnTextViewClick(object sender, RoutedEventArgs e) => SetEntryMode(false);
+
+    private void OnEntryViewClick(object sender, RoutedEventArgs e) => SetEntryMode(true);
 
     private void ReloadEntriesFromText()
     {
@@ -290,6 +346,14 @@ public partial class HostsEditorView : UserControl
         foreach (var entry in selected)
             Entries.Remove(entry);
     }
+
+    private void OnSaveClick(object sender, RoutedEventArgs e) => RaiseSaveRequested();
+
+    private void OnReloadClick(object sender, RoutedEventArgs e) =>
+        RaiseEvent(new RoutedEventArgs(ReloadRequestedEvent, this));
+
+    private void RaiseSaveRequested() =>
+        RaiseEvent(new RoutedEventArgs(SaveRequestedEvent, this));
 
     private void OnRevealFileClick(object sender, RoutedEventArgs e) =>
         HostServices.OpenFolder(UtilityService.HostsPath);

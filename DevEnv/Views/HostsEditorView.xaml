@@ -3,154 +3,203 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Name="Root">
     <DockPanel>
-        <!-- 功能按钮 -->
+        <!-- 顶部菜单栏：保存按钮固定在最左，其余操作收进菜单 -->
         <Border DockPanel.Dock="Top"
-                Background="{DynamicResource SurfaceBrush}"
+                Background="{DynamicResource ChromeBrush}"
                 BorderBrush="{DynamicResource CardBorderBrush}"
                 BorderThickness="0,0,0,1"
-                Padding="10,6">
-            <WrapPanel>
-                <Button Content="定位到文件"
-                        Style="{StaticResource ToolbarButtonStyle}"
+                Padding="6,3">
+            <DockPanel LastChildFill="True">
+                <Button x:Name="SaveButton"
+                        DockPanel.Dock="Left"
+                        Content="保存"
                         Margin="0,0,6,0"
-                        Click="OnRevealFileClick" />
-                <Button Content="在记事本中打开"
-                        Style="{StaticResource ToolbarButtonStyle}"
-                        Margin="0,0,6,0"
-                        Click="OnOpenNotepadClick" />
-                <Button Content="环境变量"
-                        Style="{StaticResource ToolbarButtonStyle}"
-                        Click="OnOpenEnvClick" />
-            </WrapPanel>
+                        MinHeight="26"
+                        Padding="14,3"
+                        FontSize="12"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource AccentButtonStyle}"
+                        IsEnabled="{Binding CanSave, ElementName=Root}"
+                        Click="OnSaveClick" />
+
+                <Menu Background="Transparent" BorderThickness="0">
+                    <MenuItem Header="文件(_F)" Style="{StaticResource TopLevelMenuItemStyle}">
+                        <MenuItem Header="保存"
+                                  InputGestureText="Ctrl+S"
+                                  IsEnabled="{Binding CanSave, ElementName=Root}"
+                                  Click="OnSaveClick" />
+                        <MenuItem Header="重新加载" Click="OnReloadClick" />
+                        <Separator />
+                        <MenuItem Header="在记事本中打开" Click="OnOpenNotepadClick" />
+                        <MenuItem Header="定位到文件" Click="OnRevealFileClick" />
+                    </MenuItem>
+                    <MenuItem Header="视图(_V)" Style="{StaticResource TopLevelMenuItemStyle}">
+                        <MenuItem x:Name="TextViewMenuItem"
+                                  Header="文本编辑"
+                                  IsCheckable="True"
+                                  IsChecked="True"
+                                  Click="OnTextViewClick" />
+                        <MenuItem x:Name="EntryViewMenuItem"
+                                  Header="按条编辑"
+                                  IsCheckable="True"
+                                  Click="OnEntryViewClick" />
+                    </MenuItem>
+                    <MenuItem Header="工具(_T)" Style="{StaticResource TopLevelMenuItemStyle}">
+                        <MenuItem Header="环境变量" Click="OnOpenEnvClick" />
+                    </MenuItem>
+                </Menu>
+            </DockPanel>
         </Border>
 
-        <!-- 底栏：校验摘要 + 宿主注入的保存等按钮 -->
+        <!-- 底部状态条：左为保存状态、校验摘要，右为记录数与问题入口 -->
         <Border DockPanel.Dock="Bottom"
                 Background="{DynamicResource SurfaceBrush}"
                 BorderBrush="{DynamicResource CardBorderBrush}"
                 BorderThickness="0,1,0,0"
-                Padding="12,6">
+                Padding="12,3">
             <DockPanel LastChildFill="True">
-                <ContentPresenter DockPanel.Dock="Right"
-                                  VerticalAlignment="Center"
-                                  Margin="12,0,0,0"
-                                  Content="{Binding FooterActions, ElementName=Root}" />
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="CountText"
+                               VerticalAlignment="Center"
+                               Style="{DynamicResource MutedTextStyle}" />
+                    <Button x:Name="ToggleIssuesButton"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center"
+                            Style="{StaticResource LinkButtonStyle}"
+                            Visibility="Collapsed"
+                            Click="OnToggleIssuesClick"
+                            Content="查看问题" />
+                    <Popup x:Name="IssuePopup"
+                           PlacementTarget="{Binding ElementName=ToggleIssuesButton}"
+                           Placement="Top"
+                           StaysOpen="False"
+                           AllowsTransparency="True">
+                        <Border Background="{DynamicResource SurfaceBrush}"
+                                BorderBrush="{DynamicResource CardBorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                Padding="6"
+                                MinWidth="420"
+                                MaxWidth="640">
+                            <ListBox x:Name="IssueList"
+                                     MaxHeight="220"
+                                     SelectionChanged="OnIssueSelected">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+                                        <Setter Property="Padding" Value="6,3" />
+                                        <Setter Property="Margin" Value="0" />
+                                        <Setter Property="Cursor" Value="Hand" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="72" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Grid.Column="0" Text="{Binding LineLabel}" FontSize="12">
+                                                <TextBlock.Style>
+                                                    <Style TargetType="TextBlock" BasedOn="{StaticResource BaseTextStyle}">
+                                                        <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                                <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                            <TextBlock Grid.Column="1"
+                                                       Text="{Binding Message}"
+                                                       FontSize="12"
+                                                       TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource TextSecondaryBrush}" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                    </Popup>
+                </StackPanel>
 
-                <Button x:Name="ToggleIssuesButton"
-                        DockPanel.Dock="Right"
-                        VerticalAlignment="Center"
-                        Margin="8,0,0,0"
-                        Style="{StaticResource LinkButtonStyle}"
-                        Visibility="Collapsed"
-                        Click="OnToggleIssuesClick"
-                        Content="查看问题" />
-
-                <StackPanel>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock x:Name="StatusText" FontSize="12" VerticalAlignment="Center" />
-                        <TextBlock x:Name="CountText"
-                                   Margin="8,0,0,0"
-                                   VerticalAlignment="Center"
-                                   Style="{DynamicResource MutedTextStyle}" />
-                    </StackPanel>
-
-                    <ListBox x:Name="IssueList"
-                             Margin="0,6,0,0"
-                             MaxHeight="120"
-                             Visibility="Collapsed"
-                             SelectionChanged="OnIssueSelected">
-                        <ListBox.ItemContainerStyle>
-                            <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
-                                <Setter Property="Padding" Value="6,3" />
-                                <Setter Property="Margin" Value="0" />
-                                <Setter Property="Cursor" Value="Hand" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock x:Name="StatusMessageText"
+                               Margin="0,0,14,0"
+                               VerticalAlignment="Center"
+                               Text="{Binding StatusMessage, ElementName=Root}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource BaseTextStyle}">
+                                <Setter Property="FontSize" Value="12" />
+                                <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+                                <Style.Triggers>
+                                    <Trigger Property="Text" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </Trigger>
+                                    <DataTrigger Binding="{Binding StatusMessageIsError, ElementName=Root}" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
+                                    </DataTrigger>
+                                </Style.Triggers>
                             </Style>
-                        </ListBox.ItemContainerStyle>
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="72" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="{Binding LineLabel}" FontSize="12">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock" BasedOn="{StaticResource BaseTextStyle}">
-                                                <Setter Property="Foreground" Value="{DynamicResource WarningBrush}" />
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsError}" Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource DangerBrush}" />
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBlock Grid.Column="1"
-                                               Text="{Binding Message}"
-                                               FontSize="12"
-                                               TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextSecondaryBrush}" />
-                                </Grid>
-                            </DataTemplate>
-                        </ListBox.ItemTemplate>
-                    </ListBox>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <TextBlock x:Name="StatusText"
+                               VerticalAlignment="Center"
+                               FontSize="12" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <!-- 文本 / 按条 -->
-        <TabControl x:Name="ModeTabs" Margin="10,8,10,0" SelectionChanged="OnModeTabChanged">
-            <TabItem Header="文本编辑">
-                <TextBox x:Name="Editor"
-                         Margin="0,8,0,0"
-                         FontFamily="Consolas"
-                         FontSize="13"
-                         AcceptsReturn="True"
-                         AcceptsTab="True"
-                         VerticalContentAlignment="Top"
-                         VerticalScrollBarVisibility="Auto"
-                         HorizontalScrollBarVisibility="Auto"
-                         SpellCheck.IsEnabled="False"
-                         Text="{Binding Text, ElementName=Root, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            </TabItem>
-            <TabItem Header="按条编辑">
-                <DockPanel Margin="0,8,0,0">
-                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
-                        <Button Content="添加"
-                                Style="{StaticResource ToolbarButtonStyle}"
-                                Margin="0,0,6,0"
-                                Click="OnAddEntryClick" />
-                        <Button Content="删除"
-                                Style="{StaticResource ToolbarButtonStyle}"
-                                Margin="0,0,6,0"
-                                Click="OnRemoveEntryClick" />
-                        <TextBlock Text="双击单元格可编辑；多个主机名用空格分隔"
-                                   VerticalAlignment="Center"
-                                   Style="{DynamicResource MutedTextStyle}" />
-                    </WrapPanel>
-                    <DataGrid x:Name="EntryGrid"
-                              ItemsSource="{Binding Entries, ElementName=Root}"
-                              AutoGenerateColumns="False"
-                              CanUserAddRows="False"
-                              CanUserDeleteRows="False"
-                              HeadersVisibility="Column"
-                              SelectionMode="Extended"
-                              SelectionUnit="FullRow">
-                        <DataGrid.Columns>
-                            <DataGridTextColumn Header="IP 地址"
-                                                Binding="{Binding Ip, UpdateSourceTrigger=PropertyChanged}"
-                                                Width="180" />
-                            <DataGridTextColumn Header="主机名"
-                                                Binding="{Binding Domain, UpdateSourceTrigger=PropertyChanged}"
-                                                Width="*" />
-                            <DataGridTextColumn Header="行"
-                                                Binding="{Binding LineNumber}"
-                                                Width="56"
-                                                IsReadOnly="True" />
-                        </DataGrid.Columns>
-                    </DataGrid>
-                </DockPanel>
-            </TabItem>
-        </TabControl>
+        <!-- 编辑区：文本编辑铺满，按条编辑按需切换 -->
+        <Grid Margin="8,6,8,6">
+            <TextBox x:Name="Editor"
+                     Padding="10,8"
+                     FontFamily="Consolas"
+                     FontSize="13"
+                     AcceptsReturn="True"
+                     AcceptsTab="True"
+                     VerticalContentAlignment="Top"
+                     VerticalScrollBarVisibility="Auto"
+                     HorizontalScrollBarVisibility="Auto"
+                     SpellCheck.IsEnabled="False"
+                     Text="{Binding Text, ElementName=Root, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+            <DockPanel x:Name="EntryPanel" Visibility="Collapsed">
+                <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <Button Content="添加"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Margin="0,0,6,0"
+                            Click="OnAddEntryClick" />
+                    <Button Content="删除"
+                            Style="{StaticResource ToolbarButtonStyle}"
+                            Margin="0,0,6,0"
+                            Click="OnRemoveEntryClick" />
+                    <TextBlock Text="双击单元格可编辑；多个主机名用空格分隔"
+                               VerticalAlignment="Center"
+                               Style="{DynamicResource MutedTextStyle}" />
+                </WrapPanel>
+                <DataGrid x:Name="EntryGrid"
+                          ItemsSource="{Binding Entries, ElementName=Root}"
+                          AutoGenerateColumns="False"
+                          CanUserAddRows="False"
+                          CanUserDeleteRows="False"
+                          HeadersVisibility="Column"
+                          SelectionMode="Extended"
+                          SelectionUnit="FullRow">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="IP 地址"
+                                            Binding="{Binding Ip, UpdateSourceTrigger=PropertyChanged}"
+                                            Width="180" />
+                        <DataGridTextColumn Header="主机名"
+                                            Binding="{Binding Domain, UpdateSourceTrigger=PropertyChanged}"
+                                            Width="*" />
+                        <DataGridTextColumn Header="行"
+                                            Binding="{Binding LineNumber}"
+                                            Width="56"
+                                            IsReadOnly="True" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </DockPanel>
+        </Grid>
     </DockPanel>
 </UserControl>

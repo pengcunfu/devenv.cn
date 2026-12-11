@@ -12,36 +12,66 @@ public partial class HostsEditWindow : Window
         Environment.GetFolderPath(Environment.SpecialFolder.System),
         "drivers", "etc", "hosts");
 
+    private string _savedText = string.Empty;
+
     public HostsEditWindow()
     {
         InitializeComponent();
         Width = LauncherGeometry.Width;
         Height = LauncherGeometry.Height;
-        PathText.Text = HostsPath;
 
-        try
-        {
-            EditorControl.Text = File.Exists(HostsPath) ? File.ReadAllText(HostsPath, Encoding.UTF8) : "";
-        }
-        catch (Exception ex)
-        {
-            System.Windows.MessageBox.Show(this, ex.Message, "读取失败", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
+        ReloadFromDisk();
     }
 
-    private void OnSaveClick(object sender, RoutedEventArgs e)
+    private void OnSaveRequested(object sender, RoutedEventArgs e)
     {
         try
         {
             EditorControl.CommitPendingEdits();
             File.WriteAllText(HostsPath, EditorControl.Text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-            System.Windows.MessageBox.Show(this, "已保存", "Hosts", MessageBoxButton.OK, MessageBoxImage.Information);
+            _savedText = EditorControl.Text;
+            EditorControl.StatusMessageIsError = false;
+            EditorControl.StatusMessage = "已保存";
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show(this, ex.Message, "保存失败", MessageBoxButton.OK, MessageBoxImage.Error);
+            EditorControl.StatusMessageIsError = true;
+            EditorControl.StatusMessage = $"保存失败：{ex.Message}";
         }
     }
 
-    private void OnCloseClick(object sender, RoutedEventArgs e) => Close();
+    private void OnReloadRequested(object sender, RoutedEventArgs e)
+    {
+        if (!string.Equals(EditorControl.Text, _savedText, StringComparison.Ordinal)
+            && System.Windows.MessageBox.Show(
+                   this,
+                   "重新加载会丢弃尚未保存的修改，是否继续？",
+                   "重新加载 Hosts",
+                   MessageBoxButton.OKCancel,
+                   MessageBoxImage.Question) != MessageBoxResult.OK)
+        {
+            return;
+        }
+
+        ReloadFromDisk();
+        EditorControl.StatusMessageIsError = false;
+        EditorControl.StatusMessage = "已重新加载";
+    }
+
+    private void ReloadFromDisk()
+    {
+        try
+        {
+            _savedText = File.Exists(HostsPath) ? File.ReadAllText(HostsPath, Encoding.UTF8) : "";
+            EditorControl.Text = _savedText;
+            EditorControl.StatusMessageIsError = false;
+            EditorControl.StatusMessage = "可写（管理员）";
+        }
+        catch (Exception ex)
+        {
+            _savedText = string.Empty;
+            EditorControl.StatusMessageIsError = true;
+            EditorControl.StatusMessage = $"读取失败：{ex.Message}";
+        }
+    }
 }

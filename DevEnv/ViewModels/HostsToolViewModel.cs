@@ -21,6 +21,9 @@ public sealed partial class HostsToolViewModel : ObservableObject
     [ObservableProperty]
     private string _message = string.Empty;
 
+    [ObservableProperty]
+    private bool _hasError;
+
     [RelayCommand]
     public void Load()
     {
@@ -28,6 +31,7 @@ public sealed partial class HostsToolViewModel : ObservableObject
         Path = view.Path;
         Text = view.Text;
         CanWrite = view.CanWrite;
+        HasError = false;
         Message = CanWrite ? "可写" : "只读（需管理员）";
     }
 
@@ -38,10 +42,12 @@ public sealed partial class HostsToolViewModel : ObservableObject
         if (result.Ok)
         {
             CanWrite = true;
+            HasError = false;
             Message = "已保存";
         }
         else
         {
+            HasError = true;
             Message = result.DisplayMessage;
         }
     }

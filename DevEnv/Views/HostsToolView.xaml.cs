@@ -13,14 +13,14 @@ public partial class HostsToolView : UserControl
 
     private HostsToolViewModel ViewModel => (HostsToolViewModel)DataContext;
 
-    private void OnSaveClick(object sender, RoutedEventArgs e)
+    private void OnSaveRequested(object sender, RoutedEventArgs e)
     {
         Editor.CommitPendingEdits();
         if (ViewModel.SaveCommand.CanExecute(null))
             ViewModel.SaveCommand.Execute(null);
     }
 
-    private void OnReloadClick(object sender, RoutedEventArgs e)
+    private void OnReloadRequested(object sender, RoutedEventArgs e)
     {
         if (ViewModel.LoadCommand.CanExecute(null))
             ViewModel.LoadCommand.Execute(null);
