@@ -217,6 +217,14 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         ("sysinfo", "系统信息", "系统维护", "查看硬件与系统快照", "\uE770", "#0F766E"),
     ];
 
+    /// <summary>WebUI bridge 用的只读目录：内置工具（键、名称、分类、说明、字形、底色）。</summary>
+    public static IReadOnlyList<(string Key, string Name, string Category, string Description, string Glyph, string Color)>
+        BuiltinToolCatalog => BuiltinToolDefinitions;
+
+    /// <summary>WebUI bridge 用的只读目录：实用工具。</summary>
+    public static IReadOnlyList<(string Key, string Name, string Category, string Description, string Glyph, string Color)>
+        UtilityToolCatalog => UtilityToolDefinitions;
+
     /// <summary>固定色值转成冻结的画刷，避免每次绑定都新建一遍。</summary>
     private static SolidColorBrush CreateBadgeBrush(string hex)
     {

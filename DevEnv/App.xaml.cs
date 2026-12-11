@@ -16,6 +16,7 @@ using DevEnv.Host.SigXor;
 using DevEnv.Host.SigXor.Diagnostics;
 using DevEnv.Host.Themes;
 using DevEnv.Host.Views;
+using DevEnv.Host.WebShell;
 using DevEnv.Host.Windows;
 using Forms = System.Windows.Forms;
 using WpfClipboard = System.Windows.Clipboard;
@@ -39,6 +40,10 @@ public partial class App : System.Windows.Application
     private ClipboardWindow? _clipboardWindow;
     private SigXorHost? _sigXor;
     private bool _exiting;
+    private bool _webUiMode;
+
+    /// <summary>WebUI bridge 读取 SigXor 设置 / 语音服务状态用的模块入口。</summary>
+    internal SigXorHost? SigXorModule => _sigXor;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -146,6 +151,26 @@ public partial class App : System.Windows.Application
             return;
         }
 
+        // Vue 单页壳自检：窗口 / Bridge / 菜单 / 设置 / 主题 / RPC 往返
+        int webUiCheckIndex = Array.FindIndex(e.Args, a =>
+            string.Equals(a, WebShellProbe.Argument, StringComparison.OrdinalIgnoreCase));
+        if (webUiCheckIndex >= 0)
+        {
+            string report = webUiCheckIndex + 1 < e.Args.Length ? e.Args[webUiCheckIndex + 1] : "";
+            RunWebShellProbeAsync(report);
+            return;
+        }
+
+        // Vue 壳完整自检：额外初始化 SigXor，验证真实设置与服务状态
+        int webUiFullCheckIndex = Array.FindIndex(e.Args, a =>
+            string.Equals(a, WebShellProbe.FullArgument, StringComparison.OrdinalIgnoreCase));
+        if (webUiFullCheckIndex >= 0)
+        {
+            string report = webUiFullCheckIndex + 1 < e.Args.Length ? e.Args[webUiFullCheckIndex + 1] : "";
+            RunWebShellFullProbeAsync(report);
+            return;
+        }
+
         // 右键菜单管理提权子进程：执行完立即退出（绕过单实例）
         var applyIndex = Array.FindIndex(e.Args, a =>
             string.Equals(a, ContextMenuService.ElevatedArgument, StringComparison.OrdinalIgnoreCase));
@@ -224,6 +249,25 @@ public partial class App : System.Windows.Application
         WireHostCallbacks();
         StartupTrace.Mark("theme + host callbacks");
 
+        // 默认使用 Vue 单页壳；--legacy-shell / DEVENV_SHELL=legacy 回退旧 WPF 壳。
+        // --webui / DEVENV_SHELL=web 仍保留为显式强制开关。
+        bool forceWeb = e.Args.Any(a => string.Equals(a, "--webui", StringComparison.OrdinalIgnoreCase))
+            || string.Equals(
+                Environment.GetEnvironmentVariable("DEVENV_SHELL"),
+                "web",
+                StringComparison.OrdinalIgnoreCase);
+        bool legacyShell = e.Args.Any(a => string.Equals(a, "--legacy-shell", StringComparison.OrdinalIgnoreCase))
+            || string.Equals(
+                Environment.GetEnvironmentVariable("DEVENV_SHELL"),
+                "legacy",
+                StringComparison.OrdinalIgnoreCase);
+        _webUiMode = forceWeb || !legacyShell;
+        if (_webUiMode)
+        {
+            WebShellHost.Enable();
+            StartupTrace.Mark("webui mode");
+        }
+
         // ARP 防护：按设置开启后台监控（只读 ARP 表；写静态条目需要提权）
         CoreServices.ArpGuard.StartIfAutoStart();
         StartupTrace.Mark("ARP guard");
@@ -272,16 +316,21 @@ public partial class App : System.Windows.Application
         // 启动时带调试路由（DEVENV_START_PAGE）就只打开目标页 / 工具窗，不再额外弹主界面
         var startPage = Environment.GetEnvironmentVariable("DEVENV_START_PAGE");
 
-        // 启动后在后台空闲时把启动器（主窗口）准备好（屏幕外完成布局与首帧渲染），
-        // 之后左 Alt / 托盘 / Ctrl+Alt+D 唤起时只是把窗口摆出来，不再临时创建、不会闪。
+        // 启动后在后台空闲时把主窗口准备好（屏幕外完成布局与首帧渲染），
+        // 之后托盘 / Ctrl+Alt+D 唤起时只是把窗口摆出来，不再临时创建、不会闪。
         // 放到 ApplicationIdle 是为了不拖慢启动本身。预热完成后直接显示主界面。
         Dispatcher.BeginInvoke(
-            new Action(() => _ = PrewarmAndOpenAsync(startPage)),
+            new Action(() =>
+            {
+                if (_webUiMode)
+                    _ = PrewarmAndOpenWebShellAsync(startPage);
+                else
+                    _ = PrewarmAndOpenAsync(startPage);
+            }),
             System.Windows.Threading.DispatcherPriority.ApplicationIdle);
 
-        // 调试用：DEVENV_START_PAGE=lava / devenv 打开主窗口对应工作区，
-        // network / ports 等打开对应工具窗，启动器菜单路由（tools 等）走 ShortcutWindowHost。
-        if (!string.IsNullOrWhiteSpace(startPage))
+        // 旧壳调试路由：webui 模式由 PrewarmAndOpenWebShellAsync 自己处理 startPage。
+        if (!_webUiMode && !string.IsNullOrWhiteSpace(startPage))
         {
             var pageId = startPage.Trim();
             Dispatcher.BeginInvoke(
@@ -289,7 +338,8 @@ public partial class App : System.Windows.Application
                 System.Windows.Threading.DispatcherPriority.Background);
         }
 
-        CompleteStartupForUpdate();
+        if (!_webUiMode)
+            CompleteStartupForUpdate();
         StartupTrace.Mark("startup complete");
     }
 
@@ -328,8 +378,58 @@ public partial class App : System.Windows.Application
     }
 
     /// <summary>
+    /// Vue 主窗口预热 / 首次显示。只有 SPA 完成 app.ready 握手后才写 .update_ok，
+    /// 这样坏界面不会让看门狗误判升级成功。
+    /// </summary>
+    private async Task PrewarmAndOpenWebShellAsync(string? startPage)
+    {
+        StartupTrace.Mark("webui prewarm begin");
+        bool ready = false;
+        string? startupFailure = null;
+        try
+        {
+            await WebShellHost.PrewarmAsync();
+            ready = true;
+            StartupTrace.Mark("webui ready");
+        }
+        catch (Exception ex)
+        {
+            startupFailure = ex.Message;
+            StartupTrace.Mark("webui prewarm failed: " + ex.GetType().Name);
+            WriteCrashLog(ex, "PrewarmAndOpenWebShell");
+        }
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(startPage))
+                WebShellHost.Open();
+            else
+                WebShellHost.Open(WebShellHost.RouteForStartPage(startPage));
+
+            if (!ready && !string.IsNullOrWhiteSpace(startupFailure))
+            {
+                WebShellHost.Window?.ShowStartupFailure(
+                    "Vue 界面启动失败",
+                    $"{startupFailure}\n\n请检查 WebView2 Runtime、日志目录与 crash.log。");
+            }
+
+            StartupTrace.Mark("webui open requested");
+            StartupTrace.MarkDelayed("stable +2s", TimeSpan.FromSeconds(2));
+            StartupTrace.MarkDelayed("stable +6s", TimeSpan.FromSeconds(6));
+
+            // 只有 SPA 真正握手成功才确认更新，坏界面交给看门狗回滚。
+            if (ready)
+                CompleteStartupForUpdate();
+        }
+        catch (Exception ex)
+        {
+            WriteCrashLog(ex, "PrewarmAndOpenWebShell.Open");
+        }
+    }
+
+    /// <summary>
     /// 更新器重启后的收尾：新版启动成功时写 <c>.update_ok</c> 让看门狗确认，并提示更新/回滚结果。
-    /// 普通启动则清掉上次残留的标记。
+    /// 普通启动则清掉上次残留的标记。Vue 模式要等 SPA 握手成功后才调用。
     /// </summary>
     private void CompleteStartupForUpdate()
     {
@@ -421,6 +521,83 @@ public partial class App : System.Windows.Application
         Shutdown(exitCode);
     }
 
+    /// <summary>Vue 壳自检：初始化 Core 后跑窗口 / Bridge / 路由 / 主题检查，写完报告退出。</summary>
+    private async void RunWebShellProbeAsync(string reportPath)
+    {
+        int exitCode = 1;
+        try
+        {
+            CoreServices.Initialize();
+            ThemeManager.ApplyFromSettings();
+            WebShellHost.Enable();
+            exitCode = await WebShellProbe.RunAsync(
+                string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath]);
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(reportPath))
+                    File.WriteAllText(reportPath, $"FATAL {ex}");
+            }
+            catch
+            {
+                // 报告写不出去时仍以非零退出码结束
+            }
+        }
+
+        Shutdown(exitCode);
+        // WebView2 子进程偶尔会让 Application.Run 返回非预期退出码；探针必须可靠返回结果。
+        Environment.Exit(exitCode);
+    }
+
+    /// <summary>Vue 壳完整自检：初始化 SigXor 后验证真实设置、服务状态与第二个 WebView2。</summary>
+    private async void RunWebShellFullProbeAsync(string reportPath)
+    {
+        int exitCode = 1;
+        SigXorHost? sigXor = null;
+        try
+        {
+            CoreServices.Initialize();
+            ThemeManager.ApplyFromSettings();
+            WebShellHost.Enable();
+            WireHostCallbacks();
+
+            // 自检不加载语音模型，避免几十秒的模型初始化
+            Environment.SetEnvironmentVariable("DEVENV_DISABLE_VOICE_AUTOSTART", "1");
+            // 允许 SendInput 注入按键，完整自检用它验证快捷键录制
+            Environment.SetEnvironmentVariable("DEVENV_ALLOW_INJECTED_HOTKEYS", "1");
+            sigXor = new SigXorHost(Dispatcher);
+            _sigXor = sigXor;
+            sigXor.Initialize(silent: true);
+
+            exitCode = await WebShellProbe.RunAsync(
+                string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath],
+                expectSigXor: true);
+        }
+        catch (Exception ex)
+        {
+            try
+            {
+                if (!string.IsNullOrWhiteSpace(reportPath))
+                    File.WriteAllText(reportPath, $"FATAL {ex}");
+            }
+            catch
+            {
+                // 报告写不出去时仍以非零退出码结束
+            }
+        }
+        finally
+        {
+            try { sigXor?.Dispose(); } catch { /* 退出路径 */ }
+            if (ReferenceEquals(_sigXor, sigXor))
+                _sigXor = null;
+        }
+
+        Shutdown(exitCode);
+        Environment.Exit(exitCode);
+    }
+
     /// <summary>未处理异常落盘到 %LOCALAPPDATA%\DevEnv\crash.log：桌面程序崩了用户看不到控制台。</summary>
     private void OnUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
     {
@@ -469,8 +646,17 @@ public partial class App : System.Windows.Application
         EnsureHotkeys(_hotkeySource);
     }
 
-    /// <summary>托盘「显示主窗口」/ 单击托盘 / Ctrl+Alt+D / 二次启动：打开启动器（产品主窗口）。</summary>
-    private void ShowMainWindow() => ShortcutWindowHost.Open();
+    /// <summary>托盘「显示主窗口」/ 单击托盘 / Ctrl+Alt+D / 二次启动：打开产品主窗口。</summary>
+    private void ShowMainWindow()
+    {
+        if (_webUiMode)
+        {
+            WebShellHost.Open();
+            return;
+        }
+
+        ShortcutWindowHost.Open();
+    }
 
     /// <summary>
     /// 按 id 打开功能工具窗或启动器页签。
@@ -482,6 +668,13 @@ public partial class App : System.Windows.Application
             return;
 
         var id = pageId.Trim().TrimStart('/');
+
+        // Vue 壳：所有页面 id 都映射到 SPA 路由；未迁移工具由占位页提供“旧窗口打开”回退。
+        if (_webUiMode)
+        {
+            WebShellHost.Open(WebShellHost.RouteForStartPage(id));
+            return;
+        }
 
         // 开发环境与熔岩环境已并入主窗口内容区：路由直接显示主窗口并切到对应工作区
         if (string.Equals(id, "devenv", StringComparison.OrdinalIgnoreCase)
@@ -544,6 +737,7 @@ public partial class App : System.Windows.Application
             _hotkeySource = null;
 
             ToolWindowHost.CloseAll();
+            WebShellHost.Close();
             ShortcutWindowHost.Close();
             AboutHelpDialogHost.Close();
             SettingsDialogHost.Close();
@@ -691,6 +885,12 @@ public partial class App : System.Windows.Application
     /// <summary>唤起 / 隐藏剪贴板窗（纯 WPF）。</summary>
     internal void ShowClipboardWindow(bool visible)
     {
+        if (_webUiMode && visible)
+        {
+            WebShellHost.Open("/clipboard");
+            return;
+        }
+
         Dispatcher.BeginInvoke(new Action(() =>
         {
             _clipboardWindow ??= CreateClipboardWindow();
@@ -743,7 +943,11 @@ public partial class App : System.Windows.Application
     private void WireHostCallbacks()
     {
         HostCallbacks.OnTrayIconChanged += visible =>
-            Dispatcher.BeginInvoke(new Action(() => _tray!.Visible = visible));
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_tray is not null)
+                    _tray.Visible = visible;
+            }));
         HostCallbacks.OnGlobalHotkeysChanged += () =>
             Dispatcher.BeginInvoke(new Action(() => ApplyGlobalHotkeys()));
         HotkeyCaptureState.Changed += OnHotkeyCaptureChanged;
@@ -822,7 +1026,7 @@ public partial class App : System.Windows.Application
         HostCallbacks.OnShowMainWindow += () => Dispatcher.BeginInvoke(new Action(ShowMainWindow));
         // 兼容旧回调：开发环境与熔岩环境已并入主窗口，监控仍打开对应独立工具
         HostCallbacks.OnShowDevelopmentWindow += () =>
-            Dispatcher.BeginInvoke(new Action(() => ShortcutWindowHost.Open("devenv")));
+            Dispatcher.BeginInvoke(new Action(() => OpenFeatureOrLauncher("devenv")));
         HostCallbacks.OnShowMonitorWindow += () => Dispatcher.BeginInvoke(new Action(() => ToolWindowHost.Open("network")));
 
         // SigXor 模块接线：核心层与工具目录通过 HostCallbacks 触发模块能力

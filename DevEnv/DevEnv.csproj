@@ -36,7 +36,7 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <!-- 仅熔岩翻译窗使用（DOM 填充需要真实浏览器），主界面已无 WebView2 -->
+    <!-- Vue 主界面与熔岩翻译窗都使用 WebView2：主窗口一个，翻译窗第二个。 -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
     <!-- SigXor 模块（文件快速预览 / 语音输入 / 截图 OCR 取色） -->
     <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
@@ -84,6 +84,20 @@
     <!-- 关于窗口用的联系二维码 -->
     <Resource Include="SigXor\Assets\feishu.png" Link="Assets\feishu.png" />
   </ItemGroup>
+
+  <!-- Vue 单页壳：webui/dist 构建产物嵌入 exe，运行时由 WebUiAssets 解压到本地缓存。
+       WebView2 的虚拟主机映射只接受真实目录，所以不能直接读程序集资源。 -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\webui\dist\**\*"
+                      LogicalName="webui/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- 未先构建 webui 时给出明确错误，避免发布出一个没有界面的 exe。 -->
+  <Target Name="EnsureWebUiBuilt"
+          BeforeTargets="PrepareForBuild"
+          Condition="'$(SkipWebUiBuild)' != 'true' and !Exists('$(MSBuildProjectDirectory)\..\webui\dist\index.html')">
+    <Error Text="webui/dist/index.html not found. Run npm install &amp;&amp; npm run build in webui/, or run make webui." />
+  </Target>
 
   <!--
     可选组件瘦身：Office 结构化预览、OCR、语音的运行时资产不在基础包里，

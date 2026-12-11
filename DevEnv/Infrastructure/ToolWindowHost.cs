@@ -45,6 +45,10 @@ public static class ToolWindowHost
     /// <summary>支持的工具 id。</summary>
     public static bool IsTool(string id) => Tools.ContainsKey(id);
 
+    /// <summary>WebUI bridge 用的只读目录：工具 id 与标题。</summary>
+    public static IReadOnlyList<(string Id, string Title)> ToolCatalog =>
+        Tools.Select(pair => (pair.Key, pair.Value.Title)).ToList();
+
     public static IReadOnlyList<string> ToolIds => Tools.Keys.ToList();
 
     /// <summary>按 id 查找已打开的工具窗（状态栏路由用）。</summary>

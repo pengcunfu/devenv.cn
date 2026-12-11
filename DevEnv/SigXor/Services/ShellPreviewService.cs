@@ -8,6 +8,7 @@ using DevEnv.Core.SigXor;
 using DevEnv.Core.SigXor.Toolkit;
 using DevEnv.Host.SigXor.ViewModels;
 using DevEnv.Host.SigXor.Views;
+using DevEnv.Host.WebShell;
 
 namespace DevEnv.Host.SigXor.Services;
 
@@ -42,7 +43,8 @@ public sealed class ShellPreviewService : IDisposable
     }
 
     public bool IsPreviewVisible =>
-        _window is { IsVisible: true, WindowState: not WindowState.Minimized };
+        WebShellHost.IsPreviewVisible
+        || _window is { IsVisible: true, WindowState: not WindowState.Minimized };
 
     /// <summary>
     /// 预览窗的空格 / Esc 是否仍该由我们处理：预览窗持有前台，或用户还在资源管理器里
@@ -53,6 +55,8 @@ public sealed class ShellPreviewService : IDisposable
     {
         IntPtr foreground = GetForegroundWindow();
         if (foreground == IntPtr.Zero) return false;
+        if (WebShellHost.IsPreviewVisible && foreground == WebShellHost.PreviewHandle)
+            return true;
         if (_window is { IsVisible: true }
             && foreground == new WindowInteropHelper(_window).Handle)
         {
@@ -106,6 +110,11 @@ public sealed class ShellPreviewService : IDisposable
             if (ShouldHandlePreviewCloseKey())
             {
                 IntPtr current = GetForegroundWindow();
+                if (WebShellHost.IsPreviewVisible && current == WebShellHost.PreviewHandle)
+                {
+                    _dispatcher.BeginInvoke(ClosePreview);
+                    return true;
+                }
                 if (_window is { } window && current == new WindowInteropHelper(window).Handle)
                 {
                     // 预览窗自己在前台：空格就是关闭
@@ -189,6 +198,16 @@ public sealed class ShellPreviewService : IDisposable
     /// <summary>资源管理器里的选中项是否仍是上一次预览的那一批（用于空格切换关闭）。</summary>
     private bool IsSelectionUnchanged(IReadOnlyList<string> paths)
     {
+        if (WebShellHost.IsPreviewVisible
+            && paths.Count > 0
+            && string.Equals(
+                paths[0],
+                WebShellHost.PreviewPaths.FirstOrDefault(),
+                StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         if (paths.Count == 1 && _viewModel?.Preview.CurrentFile is { } current
             && string.Equals(paths[0], current.FullPath, StringComparison.OrdinalIgnoreCase))
         {
@@ -202,12 +221,19 @@ public sealed class ShellPreviewService : IDisposable
         string.Join('\n', paths.OrderBy(p => p, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>按路径列表打开预览浮窗（托盘「打开文件」、命令行参数、单例转发）。</summary>
-    public void ShowPreviewForPaths(IEnumerable<string> paths)
+    public void ShowPreviewForPaths(IEnumerable<string> paths, bool forceLegacy = false)
     {
         if (_disposed) return;
 
         var files = BuildEntries(paths);
         if (files.Count == 0) return;
+
+        _lastSelectionKey = SelectionKey(files.Select(f => f.FullPath));
+        if (WebShellHost.IsEnabled && !forceLegacy)
+        {
+            WebShellHost.ShowPreview(files.Select(f => f.FullPath));
+            return;
+        }
 
         bool wasOpen = _window is { IsVisible: true };
         bool wasVisible = IsPreviewVisible;
@@ -299,6 +325,12 @@ public sealed class ShellPreviewService : IDisposable
 
     public void ClosePreview()
     {
+        if (WebShellHost.IsPreviewVisible)
+        {
+            WebShellHost.ClosePreview();
+            _lastSelectionKey = "";
+            return;
+        }
         if (_window is null) return;
         _window.Hide();
         _viewModel?.DisposeContent();

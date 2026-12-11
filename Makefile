@@ -61,14 +61,15 @@ ARGS   ?=
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help build run test publish package verify release web deploy-web clean stop-app
+.PHONY: help build run test publish package verify release web deploy-web clean stop-app webui
 
 help:
 	@echo "DevEnv - available commands"
 	@echo "$(if $(VER),  current version: $(VER),[warn] VERSION file missing)"
 	@echo ""
-	@echo "  make build        Build DevEnv.sln ($(CONFIG))"
+	@echo "  make build        Build webui then DevEnv.sln ($(CONFIG))"
 	@echo "  make run          Build and run the WPF host (Debug)"
+	@echo "  make webui        Build the Vue single-page shell (webui/dist)"
 	@echo "  make test         Run the xunit suite (DevEnv.Tests)"
 	@echo "  make publish      Single-file publish -> $(PUBLISH_DIR)/"
 	@echo "  make package      App zip + NSIS setup + component zips -> $(RELEASE_DIR)/"
@@ -95,17 +96,22 @@ help:
 stop-app:
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/stop-app.ps1
 
+# Vue single-page shell (webui/). The host embeds webui/dist as an EmbeddedResource,
+# so build it before dotnet build. First run installs npm packages.
+webui:
+	@cd webui && { [ -d node_modules ] || npm install --no-audit --no-fund; } && npm run build
+
 # Whole solution: host + core + tests. Same entry point CI uses before packing.
-build: stop-app
+build: webui stop-app
 	@dotnet build DevEnv.sln -c $(CONFIG) --nologo
 
-# WPF host (the UI is native now; only the translator window embeds WebView2).
+# WPF host (Vue shell with one WebView2; translator keeps a second WebView2).
 # One step: `dotnet run` builds incrementally and launches, so `make build` is
 # not a prerequisite. `--no-build` is deliberately omitted - it is what made
 # run depend on a prior build.
 # Pinned to Debug: Release is reserved for `make build` / `make test` /
 # packaging. A previous instance is stopped first, so the output is not locked.
-run: stop-app
+run: webui stop-app
 	@dotnet run --project $(CSPROJ) -c Debug
 
 # Unit tests for the service layer. Kept as its own project (not a `dotnet test`
@@ -117,14 +123,14 @@ test:
 # scripts/publish.ps1 already does clean + publish + strip pdb + size report.
 # This target exists to make it callable from bash/cmd as well as PowerShell,
 # and to give the long flag set (`ARGS=-Zip`) one documented entry point.
-publish:
+publish: webui
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/publish.ps1 $(ARGS)
 	@echo "[ok] published -> $(PUBLISH_DIR)"
 
 # Portable release: slim single-file app zip + NSIS installer + optional component
 # zips + latest.json. The same script is called by .github/workflows/release.yml;
 # keep the two in sync. NSIS 3.x is required (pass NSIS_DIR or -NsisDir if needed).
-package:
+package: webui
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/package-release.ps1 -OutputDir $(RELEASE_DIR)
 	@echo "[ok] release -> $(RELEASE_DIR)"
 

@@ -110,6 +110,22 @@ Function .onInit
     ${Else}
         FindClose $0
     ${EndIf}
+
+    ; The Vue shell requires the WebView2 Runtime; the installer warns but continues.
+    ClearErrors
+    ReadRegStr $2 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+    ${If} $2 == ""
+        ReadRegStr $2 HKLM "SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+    ${EndIf}
+    ${If} $2 == ""
+        ReadRegStr $2 HKCU "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+    ${EndIf}
+    ${If} $2 == ""
+        MessageBox MB_YESNO|MB_ICONEXCLAMATION \
+            "未检测到 Microsoft Edge WebView2 Runtime。$\r$\n$\r$\n新版界面需要它，安装程序将继续。是否现在打开下载页面？" \
+            /SD IDYES IDNO +2
+        ExecShell "open" "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+    ${EndIf}
 FunctionEnd
 
 ; ---------------------------------------------------------------------------

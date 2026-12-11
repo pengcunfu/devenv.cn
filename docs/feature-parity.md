@@ -1,0 +1,88 @@
+# Vue 壳功能对账（P0–P5 已落地）
+
+> 每迁移一个功能就更新一行：旧实现 → 新路由 → Bridge 方法 → 状态。
+> 状态：`P0 壳`（仅路由/占位）、`P1`…`P6`、`已迁移`、`保留原生`。
+
+## 外壳与基础设施
+
+| 功能 | 旧实现 | 新实现 | 状态 |
+|------|--------|--------|------|
+| 主窗口 / 标题栏 | `ShortcutsWindow` | `WebShellWindow` + 单 WebView2 | P0 壳 |
+| 顶部菜单栏 | `ShortcutsWindow` 菜单 | `MenuBar.vue` + `catalog.get` | P0 壳 |
+| 工作区工具栏 | `ShortcutsWindow` 工具栏 | `WorkspaceToolbar.vue` | P0 占位 |
+| 状态栏 | `ShortcutsWindow` 底栏 | `StatusBar.vue` | P0 壳 |
+| 设置（四页签） | `SettingsWindow` | `SettingsPage.vue` + General/Hotkeys/Voice/Service | P1 已迁移 |
+| SigXor 设置 / 服务与模型 | 旧设置四页签 | `sigxor.settings.*` / `sigxor.service.*` / `sigxor.component.*` / `sigxor.model.*` | P1 已迁移 |
+| 关于与帮助 | `AboutHelpWindow` | `AboutPage.vue` + `update.check` | P1 已迁移 |
+| Toast / 确认 / 输入 | 原生对话框 | Element Plus `ElMessage` / `ElMessageBox` | P1 已迁移 |
+| 全局热键 | `GlobalHotkeys` | 原生保留 | 保留原生 |
+| 托盘 | `TrayIconHost` | 原生保留 | 保留原生 |
+| 单实例 / 二次启动 | `SingleInstance` | 原生保留 | 保留原生 |
+| Win 键收起 | `WinKeyDismissHook` | 原生保留，WebShell 已接 | P0 壳 |
+| 快捷键录制 | `HotkeyRecorderBox` | `HotkeyCaptureService` 宿主钩子 + `HotkeyInput.vue` | P1 已迁移 |
+| 更新器 | `UpdateService` | 原生保留；`.update_ok` 等 SPA ready；关于页可检查更新 | P1 已迁移 |
+| 文件对话框 | `HostCallbacks.Pick*` | 原生保留，经 bridge | P0 壳 |
+| 开机自启 | `AutostartHelper` | 原生保留 | 保留原生 |
+
+## 工作区
+
+| 功能 | 旧实现 | 新路由 | Bridge 方法 | 状态 |
+|------|--------|--------|-------------|------|
+| 开发环境 | `DevEnvView` | `#/devenv` | `devenv.*` | P3 已迁移 |
+| 熔岩环境 | `LavaView`（6 页签） | `#/lava` | `lava.*` | P3 已迁移 |
+
+## 工具（21 个）
+
+| 工具 | 旧实现 | 新路由 | Bridge 方法 | 状态 |
+|------|--------|--------|-------------|------|
+| 网络监控 | `ToolWindowHost: network` | `#/tools/network` | `network.snapshot` | P3 已迁移 |
+| 进程监控 | `processes` | `#/tools/processes` | `process.snapshot/kill` | P3 已迁移 |
+| 服务监控 | `services` | `#/tools/services` | `service.*` | P3 已迁移 |
+| 端口管理 | `ports` | `#/tools/ports` | `network.ports/killPort` | P3 已迁移 |
+| 网络测速 | `speed` | `#/tools/speed` | `network.speed*` | P3 已迁移 |
+| 断网修复 | `net-repair` | `#/tools/net-repair` | `netrepair.*` | P3 已迁移 |
+| ARP 防护 | `arp-guard` | `#/tools/arp-guard` | `arp.*` | P3 已迁移 |
+| JSON | `json` | `#/tools/json` | `json.format` | P2 已迁移 |
+| 编码工具箱 | `codec` | `#/tools/codec` | `codec.convert` | P2 已迁移 |
+| 正则测试 | `regex` | `#/tools/regex` | `regex.test` | P2 已迁移 |
+| 文本对比 | `text-diff` | `#/tools/text-diff` | `textdiff.compare` | P2 已迁移 |
+| 哈希 | `hash` | `#/tools/hash` | `hash.calculate` | P2 已迁移 |
+| 批量重命名 | `batch-rename` | `#/tools/batch-rename` | `batchrename.preview/apply` | P2 已迁移 |
+| 颜色工具 | `color` | `#/tools/color` | `color.convert` | P2 已迁移 |
+| 图像转换 | `image` | `#/tools/image` | `image.convert` | P2 已迁移 |
+| 文件解锁 / 粉碎 | `file-tools` | `#/tools/file-tools` | `filetools.scan/endProcess/shred` | P2 已迁移 |
+| Hosts | `hosts` | `#/tools/hosts` | `hosts.get/save` | P2 已迁移 |
+| 启动项 | `startup` | `#/tools/startup` | `startup.get/add/delete` | P2 已迁移 |
+| 右键菜单 | `context-menu` | `#/tools/context-menu` | `contextmenu.*` | P2 已迁移 |
+| C 盘清理 | `disk-cleaner` | `#/tools/disk-cleaner` | `disk.scan/clean` | P2 已迁移 |
+| 系统信息 | `sysinfo` | `#/tools/sysinfo` | `sysinfo.get` | P2 已迁移 |
+
+## 窗口入口
+
+| 功能 | 旧实现 | 新实现 | 状态 |
+|------|--------|--------|------|
+| 熔岩翻译 | `TranslatorWindow`（WebView2） | 保留独立 WebView2；SPA 入口 | P4 保留 |
+| 熔岩剪贴板 | `ClipboardWindow` | `#/clipboard` | P4 已迁移 |
+| 文件快速预览 | `ShellPreviewWindow` | `#/preview` | P5 |
+| 截图 / OCR / 取色 | SigXor 原生浮层 | 保留原生 | 保留原生 |
+| 语音输入 | 原生浮层 + 模型 | 保留原生；设置进 SPA | 保留原生 |
+| WxMedia 四件套 | `BundledTools` | 外部 exe | 保留原样 |
+
+## 预览（13 类 + 文件夹）
+
+| 类型 | 新实现 | 状态 |
+|------|--------|------|
+| Text / Code | 源码 `<pre>`（CodeMirror 后续） | P5 已迁移 |
+| Hex | 只读 64 KB 十六进制视图（编辑后续） | P5 已迁移 |
+| Image | `<img>` + `files.local` | P5 已迁移 |
+| Svg | `<img>` + `files.local` | P5 已迁移 |
+| Archive | ZIP/TAR/TAR.GZ 列目录，7z/rar 提示 | P5 已迁移 |
+| Csv | Vue 表格（最多 500 行 / 80 列） | P5 已迁移 |
+| Font | `@font-face` + 样例文本 | P5 已迁移 |
+| Document | 回退旧预览窗口 | P5 回退旧窗 |
+| Markdown | 源码视图（渲染后续） | P5 已迁移 |
+| WebPage | 源码 + 沙箱 iframe | P5 已迁移 |
+| Audio / Video | HTML5 + `files.local` Range | P5 已迁移 |
+| Pdf | iframe 内置 PDF 查看器 | P5 已迁移 |
+| Binary | 只读十六进制视图 | P5 已迁移 |
+| Folder | Vue 列表导航 | P5 已迁移 |

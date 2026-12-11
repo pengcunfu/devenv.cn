@@ -15,12 +15,12 @@ internal static class WebView2EnvironmentFactory
     private static int _activeWebViews;
 
     /// <summary>
-    /// 面向托盘工具的精简 Chromium 参数：关掉扩展/同步/后台联网等，并启用 low-end 模式压缓存。
+    /// 主 SPA 与托盘工具共用的精简 Chromium 参数：关掉扩展/同步/后台联网等。
+    /// 不再启用 low-end 模式，给 Vue + Element Plus 留足够的 JS 堆。
     /// </summary>
     private static readonly string BrowserArgs = string.Join(' ',
-        "--enable-low-end-device-mode",
-        "--renderer-process-limit=2",
-        "--js-flags=--max-old-space-size=192",
+        "--renderer-process-limit=3",
+        "--js-flags=--max-old-space-size=512",
         "--disable-extensions",
         "--disable-component-extensions-with-background-pages",
         "--disable-background-networking",

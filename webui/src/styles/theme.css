@@ -1,0 +1,123 @@
+/* Element Plus 外观贴合 Windows 11 / DevEnv 调色板。 */
+
+html,
+body {
+  background: var(--app-bg);
+}
+
+.el-card {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.el-card__header {
+  border-bottom-color: var(--border);
+}
+
+.el-button {
+  font-weight: 500;
+}
+
+.el-button--default {
+  --el-button-bg-color: var(--surface);
+  --el-button-border-color: var(--border);
+  --el-button-text-color: var(--text);
+  --el-button-hover-bg-color: var(--hover);
+  --el-button-hover-border-color: var(--border-strong);
+  --el-button-hover-text-color: var(--text);
+  --el-button-active-bg-color: var(--surface-alt);
+  --el-button-active-border-color: var(--border-strong);
+}
+
+.el-input__wrapper {
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--border) inset;
+}
+
+.el-input__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--border-strong) inset;
+}
+
+.el-input.is-disabled .el-input__wrapper {
+  background: var(--surface-alt);
+}
+
+.el-switch.is-checked .el-switch__core {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.el-tag {
+  border-radius: 999px;
+}
+
+.el-alert {
+  border-radius: var(--radius-sm);
+}
+
+.el-divider {
+  border-color: var(--border);
+}
+
+.el-form-item__label {
+  color: var(--text-secondary);
+}
+
+/* 顶部菜单下拉：Element Plus 默认 teleport 到 body，必须用全局样式。 */
+.el-dropdown__popper.el-popper.menu-popup-popper,
+.el-popper.menu-popup-popper {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.menu-popup {
+  min-width: 300px;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.menu-popup .el-dropdown-menu__item {
+  display: flex;
+  align-items: center;
+  min-height: 30px;
+  margin: 1px 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.menu-popup .el-dropdown-menu__item:not(.is-disabled):hover,
+.menu-popup .el-dropdown-menu__item:not(.is-disabled):focus {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.menu-popup .el-dropdown-menu__item.is-disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.menu-popup .menu-category,
+.menu-popup .el-dropdown-menu__item.menu-category {
+  min-height: 24px;
+  margin-top: 8px;
+  padding: 2px 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+.menu-popup .el-dropdown-menu__item:first-child.menu-category {
+  margin-top: 0;
+}
+
+/* 深色下滚动条与选中色 */
+html[data-theme='dark'] ::selection {
+  background: rgba(91, 155, 255, 0.32);
+}

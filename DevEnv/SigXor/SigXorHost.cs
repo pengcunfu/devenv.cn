@@ -1,9 +1,11 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
 using DevEnv.Core;
 using DevEnv.Core.SigXor;
+using DevEnv.Core.SigXor.Toolkit;
 using DevEnv.Host.SigXor.Services;
 using DevEnv.Host.SigXor.Toolkit.Capture;
 using DevEnv.Host.SigXor.Toolkit.Voice;
@@ -58,6 +60,98 @@ public sealed class SigXorHost : IDisposable
 
     /// <summary>语音服务是否正在运行。</summary>
     public bool IsVoiceServiceRunning => _voiceService?.IsRunning == true;
+
+    /// <summary>语音服务是否正在处理一次识别。</summary>
+    public bool IsVoiceServiceProcessing => _voiceService?.IsProcessing == true;
+
+    /// <summary>语音服务当前状态文案。</summary>
+    public string VoiceStatusMessage => _voiceService?.Status.Message
+        ?? (IsVoiceServiceRunning ? "运行中" : "未运行");
+
+    /// <summary>当前快捷键说明（供「服务与模型」页展示）。</summary>
+    public string CurrentShortcutHint
+    {
+        get
+        {
+            var settings = _settings.Current;
+            return $"语音：{ShortcutDefinition.FormatVoiceShortcut(settings.Voice.Shortcut)}；"
+                 + $"截屏：{ShortcutDefinition.FormatCaptureModifier(settings.Capture.Modifier, settings.Voice.Shortcut, settings.Capture.AllowBareBacktick)}；"
+                 + $"文件预览：{ShortcutDefinition.FormatPreviewShortcut(settings.Preview.OpenShortcut)}；"
+                 + $"关闭预览：{ShortcutDefinition.FormatPreviewShortcut(settings.Preview.CloseShortcut)}。";
+        }
+    }
+
+    /// <summary>WebUI bridge 读取设置：返回与 settings.json 同结构的深拷贝。</summary>
+    public AppSettings GetSettingsSnapshot() =>
+        JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(_settings.Current)) ?? new AppSettings();
+
+    /// <summary>
+    /// WebUI bridge 保存设置。只覆盖设置页管理的字段，未知字段保持原值；
+    /// 数值范围校验失败时抛 <see cref="ArgumentOutOfRangeException"/>，由 bridge 转成错误响应。
+    /// </summary>
+    public void ApplySettings(AppSettings incoming)
+    {
+        if (incoming is null)
+            throw new ArgumentNullException(nameof(incoming));
+
+        incoming.Voice ??= new VoiceSettings();
+        incoming.Capture ??= new CaptureSettings();
+        incoming.Preview ??= new PreviewSettings();
+        incoming.Ui ??= new UiSettings();
+
+        RequireRange(incoming.TextFontSize, 8, 72, "文本字号");
+        RequireRange(incoming.HexFontSize, 8, 32, "十六进制字号");
+        if (incoming.BytesPerRow < 8 || incoming.BytesPerRow > 32)
+            throw new ArgumentOutOfRangeException(nameof(incoming.BytesPerRow), "每行字节数需在 8–32 之间。");
+        RequireRange(incoming.Voice.HoldThresholdSeconds, 0.1, 5, "长按阈值");
+        RequireRange(incoming.Voice.TypingDelay, 0, 2, "输入延迟");
+
+        var settings = _settings.Current;
+
+        settings.BackupEnabled = incoming.BackupEnabled;
+        settings.CheckUpdatesOnStartup = incoming.CheckUpdatesOnStartup;
+        settings.TextFontFamily = string.IsNullOrWhiteSpace(incoming.TextFontFamily)
+            ? "Consolas"
+            : incoming.TextFontFamily.Trim();
+        settings.TextFontSize = incoming.TextFontSize;
+        settings.HexFontSize = incoming.HexFontSize;
+        settings.BytesPerRow = incoming.BytesPerRow;
+
+        settings.Voice.Shortcut = ShortcutDefinition.NormalizeVoiceShortcut(incoming.Voice.Shortcut);
+        settings.Voice.HoldThresholdSeconds = incoming.Voice.HoldThresholdSeconds;
+        settings.Voice.Engine = string.IsNullOrWhiteSpace(incoming.Voice.Engine) ? "sensevoice" : incoming.Voice.Engine;
+        settings.Voice.Language = string.IsNullOrWhiteSpace(incoming.Voice.Language) ? "auto" : incoming.Voice.Language;
+        settings.Voice.UseClipboard = incoming.Voice.UseClipboard;
+        settings.Voice.TypingDelay = incoming.Voice.TypingDelay;
+        settings.Voice.AutoStartService = incoming.Voice.AutoStartService;
+        settings.Voice.DebugMode = incoming.Voice.DebugMode;
+        settings.Voice.SaveAudioFiles = incoming.Voice.SaveAudioFiles;
+
+        settings.Capture.Enabled = incoming.Capture.Enabled;
+        settings.Capture.Modifier = ShortcutDefinition.NormalizeCaptureModifier(incoming.Capture.Modifier);
+        settings.Capture.AllowBareBacktick = incoming.Capture.AllowBareBacktick;
+
+        settings.Preview.OpenShortcut = ShortcutDefinition.NormalizePreviewShortcut(
+            incoming.Preview.OpenShortcut, ShortcutDefinition.PreviewSpace);
+        settings.Preview.CloseShortcut = ShortcutDefinition.NormalizePreviewShortcut(
+            incoming.Preview.CloseShortcut, ShortcutDefinition.PreviewEscape);
+
+        settings.Ui.ShowNotifications = incoming.Ui.ShowNotifications;
+
+        _settings.Save();
+        Services.PreviewTextZoom.Reset();
+        RefreshShortcutHint();
+        _hotkeys?.Reinstall();
+    }
+
+    private static void RequireRange(double value, double min, double max, string name)
+    {
+        if (double.IsNaN(value) || double.IsInfinity(value) || value < min || value > max)
+            throw new ArgumentOutOfRangeException(name, $"{name}需在 {min}–{max} 之间。");
+    }
+
+    /// <summary>保存快捷键后重新挂一次低级钩子，确保新的单键绑定立即生效。</summary>
+    public void ReinstallHotkeyHook() => _hotkeys?.Reinstall();
 
     /// <summary>模块产生的通知（气泡提示），由宿主转发到托盘。</summary>
     public event Action<string, string>? NotificationRequested;
@@ -135,10 +229,10 @@ public sealed class SigXorHost : IDisposable
     }
 
     /// <summary>打开预览浮窗预览给定文件（多文件时可用 ↑/↓ 切换）。</summary>
-    public void ShowPreviewForPaths(IEnumerable<string> paths)
+    public void ShowPreviewForPaths(IEnumerable<string> paths, bool forceLegacy = false)
     {
         if (!IsInitialized) Initialize();
-        _shellPreview?.ShowPreviewForPaths(paths);
+        _shellPreview?.ShowPreviewForPaths(paths, forceLegacy);
     }
 
     /// <summary>开始区域截图（拖动选区 → 工具条 → OCR / 取色 / 保存）。</summary>

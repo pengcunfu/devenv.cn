@@ -14,6 +14,7 @@ on:
 
 env:
   DOTNET_VERSION: '10.0.x'
+  NODE_VERSION: '24'
   CSPROJ: DevEnv/DevEnv.csproj
   APP_ID: DevEnv
   PRODUCT_NAME: 燧岚开发盒子
@@ -120,6 +121,20 @@ jobs:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: ${{ env.DOTNET_VERSION }}
+
+      # Vue 单页壳的 dist 会作为 EmbeddedResource 编进 exe；先装依赖并构建。
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: webui/package-lock.json
+
+      - name: Build Vue WebUI
+        run: |
+          cd webui
+          npm ci --no-audit --no-fund
+          npm run build
 
       # Service-layer unit tests gate the release: a failing suite must never
       # produce an installer. Only the test project runs, never the WPF host.
