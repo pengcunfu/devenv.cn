@@ -62,6 +62,10 @@
     <EmbeddedResource Include="Resources\icon.ico" LogicalName="bundled/icon.ico" />
     <EmbeddedResource Include="Resources\icons\win\*.png"
                       LogicalName="bundled/icons/win/%(Filename)%(Extension)" />
+    <!-- 独立小工具（WxMedia 四件套与 WiFi 密码查看器）同样嵌入 exe，由 BundledTools 从缓存启动。
+         这些 exe 是预先用 MinGW 构建好并入库的发布资源，DevEnv 的 .NET 构建不负责编译它们。 -->
+    <EmbeddedResource Include="Resources\apps\*.exe"
+                      LogicalName="bundled/apps/%(Filename)%(Extension)" />
     <!-- Apache-2.0 §4(a)(d)：LICENSE 全文嵌入 exe；NOTICE 随包放在 exe 旁。 -->
     <EmbeddedResource Include="..\LICENSE" Link="LICENSE" LogicalName="bundled/LICENSE" />
     <Content Include="..\NOTICE" Link="NOTICE" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />

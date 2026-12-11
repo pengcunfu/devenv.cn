@@ -168,7 +168,7 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
 
     /// <summary>顶部「实用工具」菜单的分类排序。</summary>
     private static readonly string[] UtilityCategoryOrder =
-        ["文本与编码", "文件与图像", "系统维护"];
+        ["文本与编码", "文件与图像", "媒体与文档", "系统维护"];
 
     /// <summary>内置工具里直接唤回宿主窗口的两个入口 key。</summary>
     private const string TranslatorKey = "translator";
@@ -197,18 +197,23 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
         ("json", "JSON 格式化器", "文本与编码", "格式化与校验 JSON", "\uE943", "#0891B2"),
         ("codec", "编码工具箱", "文本与编码", "编解码 / 加解密 / 哈希 / 时间", "\uE8F1", "#4F46E5"),
         ("regex", "正则测试器", "文本与编码", "校验表达式与捕获组", "\uE8B6", "#0EA5E9"),
+        ("wx-note", "WxNote 记事本", "文本与编码", "轻量纯文本编辑与编码识别", "", "#0891B2"),
         ("text-diff", "文本对比", "文本与编码", "逐行比较两段文本", "\uE8A9", "#7C3AED"),
         ("image", "图像格式转换器", "文件与图像", "图像格式转换与压缩", "\uE91B", "#16A34A"),
         ("hash", "文件哈希计算器", "文件与图像", "计算文件校验值", "\uE8EF", "#475569"),
         ("file-tools", "文件解锁与粉碎", "文件与图像", "解除占用与安全粉碎", "\uE785", "#0369A1"),
         ("batch-rename", "批量重命名", "文件与图像", "按规则批量修改文件名", "\uE8AC", "#B45309"),
         ("color", "颜色工具", "文件与图像", "HEX / RGB / HSL 互转", "\uE790", "#DB2777"),
+        ("wx-image", "WxImage 图片查看器", "媒体与文档", "轻量图片查看、缩放与全屏", "", "#0EA5E9"),
+        ("wx-music", "WxMusic 音乐播放器", "媒体与文档", "本地音乐、歌词与播放列表", "", "#7C3AED"),
+        ("wx-video", "WxVideo 视频播放器", "媒体与文档", "本地视频播放与全屏", "", "#DC2626"),
         ("hosts", "Hosts 文件编辑器", "系统维护", "编辑系统 hosts 解析记录", "\uE968", "#DC2626"),
         ("disk-cleaner", "C 盘清理", "系统维护", "清理临时文件与系统缓存", "\uE74D", "#65A30D"),
         ("startup", "启动项管理", "系统维护", "查看与管理开机启动项", "\uE7E8", "#CA8A04"),
         ("context-menu", "右键菜单管理", "系统维护", "自定义资源管理器右键菜单", "\uE700", "#6B7280"),
         ("net-repair", "断网修复", "系统维护", "诊断并修复常见断网问题", "", "#B91C1C"),
         ("arp-guard", "ARP 防护", "系统维护", "检测 ARP 欺骗并锁定网关", "", "#DC2626"),
+        ("wifi-password", "WiFi 密码查看器", "系统维护", "查看本机已保存的 WiFi 密码", "", "#0369A1"),
         ("sysinfo", "系统信息", "系统维护", "查看硬件与系统快照", "\uE770", "#0F766E"),
     ];
 
@@ -1539,12 +1544,7 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
             ShortcutKind.Web => CoreServices.Shortcuts.OpenWeb(entry.Index),
             ShortcutKind.Tool => CoreServices.Shortcuts.RunSystemTool(entry.Key),
             ShortcutKind.StartMenu => CoreServices.StartMenu.OpenLink(entry.LinkPath),
-            ShortcutKind.InternalTool => entry.Key switch
-            {
-                TranslatorKey => RunTranslator(),
-                ClipboardKey => RunClipboard(),
-                _ => ToolWindowHost.Open(entry.Key),
-            },
+            ShortcutKind.InternalTool => RunInternalTool(entry.Key),
             _ => CoreServices.Shortcuts.RunApp(entry.Index),
         });
     }
@@ -1802,6 +1802,22 @@ public sealed partial class ShortcutLauncherViewModel : ObservableObject
     }
 
     private void Report(OperationResult result) => Message = result.Ok ? string.Empty : result.DisplayMessage;
+
+    /// <summary>内嵌独立工具直接启动解压后的 exe；其余内部工具仍打开宿主工具窗。</summary>
+    private static OperationResult RunInternalTool(string key)
+    {
+        if (BundledTools.Contains(key))
+            return BundledTools.TryRun(key, out string? error)
+                ? OperationResult.Success()
+                : OperationResult.Fail(error ?? "启动失败");
+
+        return key switch
+        {
+            TranslatorKey => RunTranslator(),
+            ClipboardKey => RunClipboard(),
+            _ => ToolWindowHost.Open(key),
+        };
+    }
 
     /// <summary>打开熔岩翻译并填充剪贴板文本，行为与 Alt+Space 翻译热键一致。</summary>
     private static OperationResult RunTranslator()

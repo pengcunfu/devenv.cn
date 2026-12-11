@@ -61,6 +61,14 @@ if(MINGW)
         -finput-charset=UTF-8
         -fexec-charset=UTF-8
     )
+    # Static CRT / libstdc++ / libgcc: the exe is shipped on its own from
+    # DevEnv's bundled cache, where MinGW's bin directory is not on PATH.
+    # Without these it fails to start with a missing libstdc++-6.dll error.
+    target_link_options(WiFiPasswordViewer PRIVATE
+        -static
+        -static-libgcc
+        -static-libstdc++
+    )
     if(CMAKE_BUILD_TYPE STREQUAL "Release")
         target_link_options(WiFiPasswordViewer PRIVATE -s)
     endif()

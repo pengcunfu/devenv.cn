@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### Fixed
+- 修复 WiFi 密码查看器从 DevEnv 菜单启动时报缺少 `libstdc++-6.dll` / `libgcc_s_seh-1.dll`：MinGW 构建原先没有静态链接 GCC 运行时，只有 PATH 里带 MinGW 目录时才能启动，从内嵌缓存启动就会弹「找不到 DLL」；`WiFiPasswordViewer/CMakeLists.txt` 改为 `-static -static-libgcc -static-libstdc++`，重新构建并更新 `DevEnv/Resources/apps/WiFiPasswordViewer.exe`
 - 修复 Win11 多标签资源管理器空格预览总是预览第一个标签页：同一顶层窗口的多个标签页在 Shell.Application 集合里是多个对象、HWND 相同，原来取第一个匹配项；现在按 z 序找到当前标签页的 `ShellTabWindowClass` 宿主，再用 `IShellBrowser.GetWindow` 匹配到对应标签页读取选中项，活动标签页没有选中项时不会再误用其它标签页的选择
 - 修复文件夹预览内容区显示 `DevEnv.Host.SigXor.ViewModels.FolderContentViewModel` 类名而不是文件管理器：`ShellPreviewWindow` 缺少 `FolderContentViewModel` 的 `DataTemplate`，现补上并加入 `--sigxor-smoke` 断言
 - 修复截屏时本程序自己的窗口被隐藏：原来每次截屏都会隐藏设置 / 预览 / 更新窗，导致想截取预览内容时只拍到桌面；现在仅当前台不是本程序窗口时才隐藏，前台就是本程序窗口时按屏幕实际内容截取
@@ -19,6 +20,7 @@
 - 修复工具窗里按右 Alt（语音键）会让编辑框失去焦点：WPF 菜单默认作为主菜单，单独按一下 Alt 抬起时会进入菜单模式并把键盘焦点从编辑框移到菜单栏，之后输入的字符被当成访问键吞掉；菜单统一改为 `IsMainMenu="False"`，不再抢焦点，`Alt + 字母` 访问键仍照常可用
 
 ### Added
+- 集成 WxMedia 与 WiFi 密码查看器：启动器顶部「实用工具」新增「媒体与文档」分组（WxImage 图片查看器、WxMusic 音乐播放器、WxVideo 视频播放器），「文本与编码」加入 WxNote 记事本，「系统维护」加入 WiFi 密码查看器；五个 C++ exe 预编译后放在 `DevEnv/Resources/apps/` 并嵌入主 exe（`bundled/apps/...`），运行时由 `BundledResources` 解压到本地缓存启动，发布目录仍只有一个 exe。新增 `DevEnv.Core/BundledTools` 与 `scripts/build-bundled-tools.ps1`，`--shortcuts-check` 增加菜单与内嵌工具存在性断言
 - 启动器「文件夹」页与资源管理器**快速访问双向同步**：快速访问里固定的文件夹会自动导入启动器，在启动器里添加 / 移除文件夹会同步固定 / 取消固定，在资源管理器里取消固定的条目会从启动器移除（手动添加且从未同步的条目保留）；`FolderAtomList` 新增 `QuickAccessPinned` 标记，Shell 不可用或目录暂时离线时跳过对账，不影响启动器使用
 - 新增 5 个实用工具，入口在启动器顶部「实用工具」菜单：**正则测试器**（.NET 表达式匹配与捕获组）、**文本对比**（逐行差异，可忽略大小写与空白）、**批量重命名**（前后缀 / 查找替换 / 大小写 / 序号，先预览冲突再落盘）、**颜色工具**（HEX / RGB / HSL 互转与同色系色板）、**系统信息**（操作系统、处理器、内存、磁盘、显卡与网络快照）；`--windows-check` 与 `--shortcuts-check` 同步覆盖
 - 右键菜单管理新增「已有菜单」页签：枚举文件 / 文件夹 / 文件夹空白处 / 桌面 / 文件与文件夹作用域下已注册的 shell 命令项与 COM 扩展，显示启用状态、来源（HKCU / HKLM）、命令或 DLL、CLSID 与备注；支持启用 / 禁用、删除（删除前自动导出 `.reg` 备份，HKLM 项按需提权）与复制注册表路径

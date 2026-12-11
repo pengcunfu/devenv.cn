@@ -4,6 +4,7 @@ using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Threading;
+using DevEnv.Core;
 using DevEnv.Host.SigXor.Diagnostics;
 using DevEnv.Host.ViewModels;
 using DevEnv.Host.Windows;
@@ -159,13 +160,22 @@ public static class ShortcutLauncherProbe
 
             // 实用工具也已移出内容区，只出现在顶部「实用工具」菜单里
             Check("实用工具全部进入顶部菜单",
-                vm.UtilityToolMenus.Count == 3
+                vm.UtilityToolMenus.Count == 4
                 && vm.UtilityToolMenus.All(section =>
                     !string.IsNullOrWhiteSpace(section.Title)
                     && section.Entries.Count > 0
                     && section.Entries.All(entry => entry.Kind == ShortcutKind.InternalTool)),
                 $"menus={string.Join(", ", vm.UtilityToolMenus.Select(s => s.Title))}");
             var utilityEntries = vm.UtilityToolMenus.SelectMany(section => section.Entries).ToList();
+            Check("实用工具菜单含内嵌小工具",
+                new[] { "wx-image", "wx-music", "wx-video", "wx-note", "wifi-password" }
+                    .All(key => utilityEntries.Any(entry =>
+                        string.Equals(entry.Key, key, StringComparison.OrdinalIgnoreCase))),
+                string.Join(", ", utilityEntries.Select(entry => entry.Key)));
+            Check("内嵌小工具已嵌入并可解压",
+                BundledTools.Catalog.All(item =>
+                    File.Exists(BundledResources.GetPath($"apps/{item.FileName}"))),
+                string.Join(", ", BundledTools.Catalog.Select(item => item.FileName)));
             Check("实用工具菜单按用途分组且不重复",
                 utilityEntries.Count > 0
                 && utilityEntries.Select(entry => entry.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count()
