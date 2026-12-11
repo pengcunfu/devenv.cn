@@ -88,7 +88,7 @@ make package
 
 ## 文档站点（Vue + Vite → Cloudflare Pages）
 
-项目名：`devbox-docs` · 线上地址：**https://devenv.cn/**（备用 `https://devbox-docs.pages.dev/`）
+项目名：`devenv-docs`（主站 **https://devenv.cn/**）· 旧文档镜像：`devbox-docs`（https://docs.devenv.cn/，备用 `https://devbox-docs.pages.dev/`）
 
 站点首页是 Vue 组件，指南正文仍以 Markdown 维护在 `website/guide/`，由 `markdown-it` 渲染，不再使用 VitePress。
 

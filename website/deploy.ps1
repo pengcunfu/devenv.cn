@@ -7,12 +7,14 @@
 #   .\deploy.ps1 -ProjectName xxx -Branch main
 #
 # Auth: wrangler login (browser) or CLOUDFLARE_API_TOKEN (+ CLOUDFLARE_ACCOUNT_ID)
+# Projects: devenv-docs serves https://devenv.cn/ (default);
+#           devbox-docs serves the older docs mirror at https://docs.devenv.cn/.
 # ============================================================
 
 [CmdletBinding()]
 param(
     [switch]$SkipBuild,
-    [string]$ProjectName = "devbox-docs",
+    [string]$ProjectName = "devenv-docs",
     [string]$Branch = "main"
 )
 
