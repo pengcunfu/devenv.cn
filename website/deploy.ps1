@@ -113,6 +113,11 @@ Invoke-Checked "pages deploy (branch: $Branch)" {
 
 Write-Host ""
 Write-Host "Done!" -ForegroundColor Green
-Write-Host "URL: https://devenv.cn"
+$siteUrl = switch ($ProjectName) {
+    "devenv-docs" { "https://devenv.cn" }
+    "devbox-docs" { "https://docs.devenv.cn" }
+    default { "https://$ProjectName.pages.dev" }
+}
+Write-Host "URL: $siteUrl"
 Write-Host "Fallback: https://$ProjectName.pages.dev"
 Write-Host "Custom domain: Cloudflare Dashboard -> Workers & Pages -> $ProjectName -> Custom domains" -ForegroundColor DarkGray
