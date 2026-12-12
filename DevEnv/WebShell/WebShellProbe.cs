@@ -96,6 +96,21 @@ public static class WebShellProbe
                 Check("实用工具菜单存在", titles.Contains("实用工具"));
             }
 
+            string chromeJson = Unwrap(await window.ExecuteScriptAsync(
+                "JSON.stringify({"
+                + "brand: (document.querySelector('[data-testid=app-brand]')?.textContent || '').trim(),"
+                + "controls: document.querySelectorAll('[data-testid=app-window-controls] button').length"
+                + "})"));
+            using (JsonDocument chrome = JsonDocument.Parse(chromeJson))
+            {
+                JsonElement root = chrome.RootElement;
+                string brand = root.GetProperty("brand").GetString() ?? "";
+                int controls = root.GetProperty("controls").GetInt32();
+                Check("标题栏品牌与图标", brand.Contains("燧岚开发盒子"), brand);
+                Check("标题栏窗口按钮", controls == 3, controls.ToString());
+                Check("主窗口去掉原生标题栏", window.WindowStyle == WindowStyle.None);
+            }
+
             await window.ExecuteScriptAsync("window.__devenvSetRoute && window.__devenvSetRoute('/settings');");
             await Task.Delay(400);
             bool settingsVisible = bool.Parse(Unwrap(await window.ExecuteScriptAsync(

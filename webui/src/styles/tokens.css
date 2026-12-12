@@ -31,6 +31,11 @@
   --launcher-bg: #f3f3f3;
   --shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
 
+  /* 品牌图标（标题栏 / 关于页），不随主题变化 */
+  --brand-mark: #0f766e;
+  --brand-mark-foreground: #f0fdfa;
+  --brand-mark-accent: #fbbf24;
+
   --radius: 10px;
   --radius-sm: 6px;
   --font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;

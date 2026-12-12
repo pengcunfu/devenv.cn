@@ -18,9 +18,10 @@ using WebView2 = Microsoft.Web.WebView2.Wpf.WebView2;
 namespace DevEnv.Host.WebShell;
 
 /// <summary>
-/// 产品主窗口（Vue 壳）：Windows 原生标题栏 + 一个 WebView2。
-/// 工具窗、设置、关于、剪贴板、文件预览都在 SPA 内路由；熔岩翻译复用同一个
-/// WebView2 加载翻译站；截图 / OCR / 语音浮层保持原生。
+/// 产品主窗口（Vue 壳）：无原生标题栏 + 一个 WebView2。图标、标题、最小化 / 最大化 /
+/// 关闭与拖动区都由 Vue 顶部菜单栏绘制（预览页有自己的一套）；工具窗、设置、关于、
+/// 剪贴板、文件预览都在 SPA 内路由；熔岩翻译复用同一个 WebView2 加载翻译站，
+/// 翻译页浮动条同样提供窗口按钮；截图 / OCR / 语音浮层保持原生。
 /// </summary>
 public partial class WebShellWindow : Window
 {
@@ -40,13 +41,12 @@ public partial class WebShellWindow : Window
     private string? _lastFailure;
     private IReadOnlyList<string> _previewPaths = [];
     private bool _previewMode;
-    private bool _previewFrameless;
     private bool _previewWasVisible;
     private bool _previewSavedTopmost;
     private bool _previewSmall;
     private Rect _previewSavedBounds;
     private Rect _previewSmallSavedBounds;
-    private HwndSource? _previewFrameSource;
+    private HwndSource? _frameSource;
 
     public WebShellWindow()
     {
@@ -62,12 +62,12 @@ public partial class WebShellWindow : Window
         // 让开始菜单正常浮出来；隐藏后立即卸载钩子。
         IsVisibleChanged += OnIsVisibleChanged;
 
-        // 窗口句柄重建（DPI 切换等）后补回预览用的无边框样式与最大化修正。
+        // 窗口句柄就绪后固定去掉原生标题栏：WebView 里的 Vue 顶部菜单栏负责标题、
+        // 图标与窗口按钮，预览页复用同一套无边框几何。
         SourceInitialized += (_, _) =>
         {
-            _previewFrameSource = null;
-            if (_previewMode)
-                ApplyPreviewFrame();
+            _frameSource = null;
+            ApplyFramelessFrame();
         };
 
         StateChanged += OnWindowStateChanged;
@@ -86,7 +86,7 @@ public partial class WebShellWindow : Window
     public bool IsPreviewMode => _previewMode;
 
     /// <summary>预览模式是否已去掉原生标题栏（由 Vue 绘制窗口按钮与拖拽区）。</summary>
-    public bool IsPreviewFrameless => _previewFrameless;
+    public bool IsPreviewFrameless => _previewMode;
 
     public IReadOnlyList<string> PreviewPaths => _previewPaths;
 
@@ -130,8 +130,7 @@ public partial class WebShellWindow : Window
             Activate();
         }
 
-        // 预览页自带标题栏与窗口按钮，去掉系统标题栏，免得出现两层窗口装饰。
-        SetPreviewFrameless(true);
+        // 预览页自带标题栏与窗口按钮，窗口本来就没有系统标题栏。
         SetRoute("/preview");
         _bridge?.PostPreviewOpen(_previewPaths);
         PostWindowState();
@@ -189,7 +188,6 @@ public partial class WebShellWindow : Window
         _previewMode = false;
         if (WindowState != WindowState.Normal)
             WindowState = WindowState.Normal;
-        SetPreviewFrameless(false);
         Topmost = _previewSavedTopmost;
         if (!_previewSavedBounds.IsEmpty)
         {
@@ -232,84 +230,81 @@ public partial class WebShellWindow : Window
         _ = SendMessage(hwnd, WM_NCLBUTTONDOWN, HTCAPTION, IntPtr.Zero);
     }
 
-    private void SetPreviewFrameless(bool frameless)
+    /// <summary>Vue 标题栏按钮：关闭主窗口（托盘常驻，只收起；预览模式下退出预览）。</summary>
+    public void CloseFromChrome()
     {
-        _previewFrameless = frameless;
-        ApplyPreviewFrame();
+        if (_previewMode)
+        {
+            ExitPreviewMode();
+            return;
+        }
+
+        Hide();
     }
 
     /// <summary>
-    /// 预览模式切换系统标题栏。直接改 WS_CAPTION 而不是 WindowStyle，避免 WPF 重建窗口
-    /// 导致 WebView2 重新初始化；WS_THICKFRAME 保留，窗口仍可拖动边缘缩放。
+    /// 固定使用无边框窗口：去掉 WS_CAPTION，保留 WS_THICKFRAME 以支持边缘缩放、
+    /// 贴边分屏与 DWM 阴影。直接改窗口样式而不是 WindowStyle，避免 WPF 重建窗口
+    /// 导致 WebView2 重新初始化。
     /// </summary>
-    private void ApplyPreviewFrame()
+    private void ApplyFramelessFrame()
     {
         IntPtr hwnd = new WindowInteropHelper(this).Handle;
         if (hwnd == IntPtr.Zero)
             return;
 
         int style = GetWindowLong(hwnd, GWL_STYLE);
-        bool hasCaption = (style & WS_CAPTION) == WS_CAPTION;
-        if (hasCaption != _previewFrameless)
+        int frameless = (style & ~WS_CAPTION)
+            | WS_THICKFRAME
+            | WS_SYSMENU
+            | WS_MINIMIZEBOX
+            | WS_MAXIMIZEBOX;
+        if (frameless != style)
         {
-            UpdatePreviewMaximizeHook(hwnd);
-            return;
+            _ = SetWindowLong(hwnd, GWL_STYLE, frameless);
+            _ = SetWindowPos(
+                hwnd,
+                IntPtr.Zero,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
         }
 
-        style = _previewFrameless ? style & ~WS_CAPTION : style | WS_CAPTION;
-        _ = SetWindowLong(hwnd, GWL_STYLE, style);
-        _ = SetWindowPos(
-            hwnd,
-            IntPtr.Zero,
-            0,
-            0,
-            0,
-            0,
-            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
-        UpdatePreviewMaximizeHook(hwnd);
+        EnsureFrameHook(hwnd);
     }
 
     /// <summary>
-    /// 去掉 WS_CAPTION 后系统按整块屏幕最大化，会盖住任务栏；预览模式下自己按工作区
+    /// 去掉 WS_CAPTION 后系统按整块屏幕最大化，会盖住任务栏；自己按工作区
     /// 修正 WM_GETMINMAXINFO，并保留 WS_THICKFRAME 的不可见边框。
     /// </summary>
-    private void UpdatePreviewMaximizeHook(IntPtr hwnd)
+    private void EnsureFrameHook(IntPtr hwnd)
     {
-        if (_previewFrameless)
-        {
-            if (_previewFrameSource?.Handle == hwnd)
-                return;
-            if (_previewFrameSource is not null)
-            {
-                try
-                {
-                    _previewFrameSource.RemoveHook(OnPreviewMessage);
-                }
-                catch
-                {
-                    // 旧句柄已销毁
-                }
-                _previewFrameSource = null;
-            }
+        if (_frameSource?.Handle == hwnd)
+            return;
 
-            _previewFrameSource = HwndSource.FromHwnd(hwnd);
-            _previewFrameSource?.AddHook(OnPreviewMessage);
-        }
-        else if (_previewFrameSource is not null)
-        {
-            try
-            {
-                _previewFrameSource.RemoveHook(OnPreviewMessage);
-            }
-            catch
-            {
-                // 旧句柄已销毁
-            }
-            _previewFrameSource = null;
-        }
+        ReleaseFrameHook();
+        _frameSource = HwndSource.FromHwnd(hwnd);
+        _frameSource?.AddHook(OnFrameMessage);
     }
 
-    private IntPtr OnPreviewMessage(
+    private void ReleaseFrameHook()
+    {
+        if (_frameSource is null)
+            return;
+        try
+        {
+            _frameSource.RemoveHook(OnFrameMessage);
+        }
+        catch
+        {
+            // 旧句柄已销毁
+        }
+        _frameSource = null;
+    }
+
+    private IntPtr OnFrameMessage(
         IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (msg != WM_GETMINMAXINFO)
@@ -347,12 +342,7 @@ public partial class WebShellWindow : Window
         return IntPtr.Zero;
     }
 
-    private void OnWindowStateChanged(object? sender, EventArgs e)
-    {
-        if (_previewMode)
-            ApplyPreviewFrame();
-        PostWindowState();
-    }
+    private void OnWindowStateChanged(object? sender, EventArgs e) => PostWindowState();
 
     private void PostWindowState()
     {
@@ -696,6 +686,8 @@ public partial class WebShellWindow : Window
 
     private void OnClosed(object? sender, EventArgs e)
     {
+        ReleaseFrameHook();
+
         _winKeyHook?.Dispose();
         _winKeyHook = null;
 
@@ -806,6 +798,8 @@ public partial class WebShellWindow : Window
         }
     }
 
+    private void OnHideFailureWindow(object sender, RoutedEventArgs e) => Hide();
+
     private void OnCopyFailure(object sender, RoutedEventArgs e)
     {
         try
@@ -851,6 +845,10 @@ public partial class WebShellWindow : Window
 
     private const int GWL_STYLE = -16;
     private const int WS_CAPTION = 0x00C00000;
+    private const int WS_THICKFRAME = 0x00040000;
+    private const int WS_SYSMENU = 0x00080000;
+    private const int WS_MINIMIZEBOX = 0x00020000;
+    private const int WS_MAXIMIZEBOX = 0x00010000;
     private const int SWP_NOSIZE = 0x0001;
     private const int SWP_NOMOVE = 0x0002;
     private const int SWP_NOZORDER = 0x0004;

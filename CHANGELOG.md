@@ -11,6 +11,7 @@
 - WiFi 密码查看器改为 C# + WebView：新增 `DevEnv.Core/Wifi` 的 netsh 扫描（兼容中英文输出、控制台字节 UTF-8 / OEM / ANSI 解码、管理员权限识别）与 `#/tools/wifi-password` Vue 页面，支持搜索、显示/隐藏、复制与导出 UTF-8 BOM 文本
 
 ### Changed
+- 主窗口改为无边框窗口：程序图标、标题、最小化 / 最大化 / 关闭与拖动区由 Vue 顶部菜单栏在同一行绘制，双击标题栏切换最大化，窗口仍保留边缘缩放、贴边分屏与按工作区最大化；翻译页注入的浮动条补充拖动、最小化 / 最大化 / 关闭按钮；新增 `window.close` bridge 方法，`--webui-check` 增加标题栏品牌、Vue 窗口按钮与无原生标题栏断言
 - 删除内嵌的五个 C++ exe、`DevEnv.Core/BundledTools`、`DevEnv/Resources/apps`、`scripts/build-bundled-tools.ps1`，以及迁移完成后不再使用的旧 C++ 工程目录 `WiFiPasswordViewer/` 与 `WxMedia/`；WxMedia / WiFi 不再作为独立进程启动，统一在主窗口的单个 WebView2 内打开
 - 文件预览标题栏增加「返回主页」按钮，退出预览后固定回到 SPA 首页，不再依赖浏览器历史栈
 - 熔岩翻译改用主 WebView2：删除独立 `TranslatorWindow` 与第二个 WebView2，`Alt+Space`、托盘与菜单直接导航到翻译站，页面右上角注入「返回主页 / 站点切换 / 填充剪贴板」浮动条；回到 `devenv.local` 后自动恢复 SPA，站点选择与剪贴板填充行为保持不变

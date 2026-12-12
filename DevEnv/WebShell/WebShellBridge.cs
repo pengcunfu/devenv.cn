@@ -1494,6 +1494,13 @@ internal sealed class WebShellBridge : IDisposable
                 return new OperationDto { Ok = true, Message = "已隐藏主窗口" };
             }
 
+            case "window.close":
+            {
+                // 与原生关闭按钮一致：常规状态收起主窗口，预览模式退出预览。
+                _ = _window.Dispatcher.BeginInvoke(new Action(_window.CloseFromChrome));
+                return new OperationDto { Ok = true, Message = "已关闭主窗口" };
+            }
+
             case "window.state":
                 return new
                 {

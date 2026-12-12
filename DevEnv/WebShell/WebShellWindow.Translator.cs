@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Threading;
 using DevEnv.Core;
 using DevEnv.Core.Services;
 using DevEnv.Core.Translator.Models;
@@ -120,12 +121,7 @@ public partial class WebShellWindow
             if (!IsTrustedTranslatorSource(source))
                 return false;
 
-            if (string.Equals(
-                actionElement.GetString(), "fill", StringComparison.OrdinalIgnoreCase))
-            {
-                _ = FillTranslatorClipboardAsync();
-                return true;
-            }
+            return HandleTranslatorAction(actionElement.GetString());
         }
         catch
         {
@@ -133,6 +129,35 @@ public partial class WebShellWindow
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// 翻译页浮动条上的窗口按钮：外站页面没有 Vue 壳，窗口控制由注入的浮动条发回。
+    /// 拖动交给系统移动循环，必须在消息处理结束后调度。
+    /// </summary>
+    private bool HandleTranslatorAction(string? action)
+    {
+        switch (action?.Trim().ToLowerInvariant())
+        {
+            case "fill":
+                _ = FillTranslatorClipboardAsync();
+                return true;
+            case "minimize":
+                _ = Dispatcher.BeginInvoke(new Action(MinimizeWindow));
+                return true;
+            case "maximize":
+                _ = Dispatcher.BeginInvoke(new Action(() => ToggleMaximize()));
+                return true;
+            case "close":
+                _ = Dispatcher.BeginInvoke(new Action(Hide));
+                return true;
+            case "drag":
+                _ = Dispatcher.BeginInvoke(
+                    new Action(BeginWindowDrag), DispatcherPriority.Input);
+                return true;
+            default:
+                return false;
+        }
     }
 
     /// <summary>导航成功落在外部翻译站：注入浮动条并处理待填充文本。</summary>
@@ -366,6 +391,7 @@ public partial class WebShellWindow
             bar.id = 'devenv-translator-bar';
             bar.style.cssText = 'position:fixed;top:10px;right:12px;z-index:2147483647;'
               + 'display:flex;align-items:center;gap:6px;padding:6px 8px;border-radius:10px;'
+              + 'max-width:calc(100vw - 24px);flex-wrap:wrap;justify-content:flex-end;'
               + 'background:rgba(24,24,27,.92);color:#fff;font:12px/1.4 "Segoe UI","Microsoft YaHei",sans-serif;'
               + 'box-shadow:0 6px 20px rgba(0,0,0,.35);';
 
@@ -377,6 +403,42 @@ public partial class WebShellWindow
                 + 'font:inherit;color:#fff;background:' + (accent ? '#ea580c' : '#3f3f46') + ';';
               return button;
             }
+
+            function send(action) {
+              try {
+                window.chrome.webview.postMessage({ devenvTranslator: action });
+              } catch (e) { }
+            }
+
+            // 外站页面没有 Vue 壳，窗口拖动与最小化 / 最大化 / 关闭放在浮动条上。
+            var grip = makeButton('⣿', false);
+            grip.title = '拖动窗口';
+            grip.setAttribute('aria-label', '拖动窗口');
+            grip.style.cssText += ';cursor:move;padding:4px 6px;';
+            grip.addEventListener('pointerdown', function (e) {
+              if (e.button !== 0) return;
+              e.preventDefault();
+              send('drag');
+            });
+            grip.addEventListener('dblclick', function (e) {
+              e.preventDefault();
+              send('maximize');
+            });
+
+            function makeWindowButton(text, title, action, danger) {
+              var button = makeButton(text, false);
+              button.title = title;
+              button.setAttribute('aria-label', title);
+              button.style.cssText += ';width:26px;height:24px;padding:0;'
+                + 'display:inline-flex;align-items:center;justify-content:center;'
+                + 'background:' + (danger ? '#7f1d1d' : '#3f3f46') + ';';
+              button.addEventListener('click', function () { send(action); });
+              return button;
+            }
+
+            var minimize = makeWindowButton('—', '最小化', 'minimize', false);
+            var maximize = makeWindowButton('□', '最大化 / 还原', 'maximize', false);
+            var close = makeWindowButton('✕', '关闭', 'close', true);
 
             var home = makeButton('← 返回主页', true);
             home.addEventListener('click', function () { location.href = __HOME__; });
@@ -407,10 +469,18 @@ public partial class WebShellWindow
             status.style.cssText = 'opacity:.75;max-width:180px;overflow:hidden;'
               + 'text-overflow:ellipsis;white-space:nowrap;';
 
+            bar.appendChild(grip);
             bar.appendChild(home);
             bar.appendChild(select);
             bar.appendChild(fill);
             bar.appendChild(status);
+
+            var divider = document.createElement('span');
+            divider.style.cssText = 'width:1px;height:16px;background:#52525b;margin:0 2px;';
+            bar.appendChild(divider);
+            bar.appendChild(minimize);
+            bar.appendChild(maximize);
+            bar.appendChild(close);
             document.documentElement.appendChild(bar);
           } catch (e) { }
         })();

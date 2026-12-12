@@ -677,6 +677,7 @@ export interface Api {
   'window.minimize': { params: void; result: OperationResult }
   'window.toggleMaximize': { params: void; result: { ok: boolean; maximized: boolean } }
   'window.drag': { params: void; result: OperationResult }
+  'window.close': { params: void; result: OperationResult }
   'arp.settings': {
     params: { autoStart: boolean; autoRepair: boolean; notify: boolean; intervalSeconds: number }
     result: OperationResult
