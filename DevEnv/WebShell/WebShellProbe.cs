@@ -793,6 +793,39 @@ public static class WebShellProbe
                         Check("预览类型 文件夹", TypeKind("folder") == "folder" && HasArray("folder", "entries"));
                     }
 
+                    WebShellHost.ShowPreview([typeFolder]);
+                    string treeText = "";
+                    for (var attempt = 0; attempt < 12; attempt++)
+                    {
+                        await Task.Delay(300);
+                        treeText = Unwrap(await window.ExecuteScriptAsync(
+                            "(document.querySelector('[data-testid=preview-file-tree]')?.innerText || '')"));
+                        if (treeText.Contains("child.txt", StringComparison.Ordinal))
+                            break;
+                    }
+                    Check(
+                        "文件夹预览显示文件树",
+                        treeText.Contains("child.txt", StringComparison.Ordinal),
+                        treeText.Length > 80 ? treeText[..80] : treeText);
+
+                    await window.ExecuteScriptAsync(
+                        "(() => { const row = Array.from(document.querySelectorAll("
+                        + "'[data-testid=preview-file-tree] .tree-row')).find(r => "
+                        + "(r.textContent || '').includes('child.txt')); row?.click(); })()");
+                    string treeDetail = "";
+                    for (var attempt = 0; attempt < 12; attempt++)
+                    {
+                        await Task.Delay(250);
+                        treeDetail = Unwrap(await window.ExecuteScriptAsync(
+                            "(document.querySelector('[data-testid=preview-detail] pre')?.textContent || '')"));
+                        if (treeDetail.Contains("child", StringComparison.Ordinal))
+                            break;
+                    }
+                    Check(
+                        "文件树点击后在右侧预览",
+                        treeDetail.Contains("child", StringComparison.Ordinal),
+                        treeDetail);
+
                     WebShellHost.ShowPreview([typeDoc]);
                     string officeText = "";
                     for (var attempt = 0; attempt < 40; attempt++)

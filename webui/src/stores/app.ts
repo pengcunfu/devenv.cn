@@ -30,7 +30,7 @@ export const useAppStore = defineStore('app', {
         })
       } catch (error) {
         this.ready = false
-        this.error = `Bridge 初始化失败：${error instanceof Error ? error.message : String(error)}`
+        this.error = `界面初始化失败：${error instanceof Error ? error.message : String(error)}`
         throw error
       }
     },

@@ -11,6 +11,8 @@
 - WiFi 密码查看器改为 C# + WebView：新增 `DevEnv.Core/Wifi` 的 netsh 扫描（兼容中英文输出、控制台字节 UTF-8 / OEM / ANSI 解码、管理员权限识别）与 `#/tools/wifi-password` Vue 页面，支持搜索、显示/隐藏、复制与导出 UTF-8 BOM 文本
 
 ### Changed
+- 空格预览文件夹改为 VS Code 风格的双栏布局：左侧可展开的文件树按需读取子目录，右侧显示选中文件的预览详情，支持在源码项目里快速跳转；树顶部提供上级 / 刷新 / 在资源管理器中打开（新增 `shell.openFolder` bridge），单目录最多渲染 500 项
+- 首页、关于页、工作区工具栏与状态栏移除开发阶段的 Vue / Element Plus / Bridge / P 阶段等实现描述，改为面向用户的功能说明与使用提示
 - 主窗口改为无边框窗口：程序图标、标题、最小化 / 最大化 / 关闭与拖动区由 Vue 顶部菜单栏在同一行绘制，双击标题栏切换最大化，窗口仍保留边缘缩放、贴边分屏与按工作区最大化；翻译页注入的浮动条补充拖动、最小化 / 最大化 / 关闭按钮；新增 `window.close` bridge 方法，`--webui-check` 增加标题栏品牌、Vue 窗口按钮与无原生标题栏断言
 - 删除内嵌的五个 C++ exe、`DevEnv.Core/BundledTools`、`DevEnv/Resources/apps`、`scripts/build-bundled-tools.ps1`，以及迁移完成后不再使用的旧 C++ 工程目录 `WiFiPasswordViewer/` 与 `WxMedia/`；WxMedia / WiFi 不再作为独立进程启动，统一在主窗口的单个 WebView2 内打开
 - 文件预览标题栏增加「返回主页」按钮，退出预览后固定回到 SPA 首页，不再依赖浏览器历史栈

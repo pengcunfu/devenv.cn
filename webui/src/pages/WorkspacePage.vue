@@ -18,15 +18,14 @@ const features = computed(() =>
     <header class="page-header">
       <div>
         <h1>{{ title }}</h1>
-        <p>该工作区将在 P2–P3 迁移为 Vue 页面，当前先验证路由与外壳。</p>
+        <p>{{ route.path === '/lava' ? '管理绿色版本地进程、软件目录与下载镜像。' : '配置、启动与停止本地开发服务。' }}</p>
       </div>
       <el-button @click="router.push('/')">返回首页</el-button>
     </header>
 
     <el-card shadow="never" class="workspace-card">
-      <div class="workspace-badge">P2–P3</div>
       <h2>{{ title }}内容区</h2>
-      <p>迁移时会把现有表格、页签与操作接到 Bridge 方法，旧 WPF 视图在功能对齐后删除。</p>
+      <p>{{ route.path === '/lava' ? '在这里查看进程与软件目录、下载与历史、镜像配置与环境扫描结果。' : '在这里管理服务列表、启动与停止、实时日志、服务配置与目录跳转。' }}</p>
       <div class="feature-chips">
         <el-tag v-for="feature in features" :key="feature" effect="plain">{{ feature }}</el-tag>
       </div>
@@ -62,17 +61,6 @@ const features = computed(() =>
 
 .workspace-card {
   border-radius: var(--radius);
-}
-
-.workspace-badge {
-  display: inline-flex;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
 }
 
 .workspace-card h2 {

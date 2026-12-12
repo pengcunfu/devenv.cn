@@ -3,8 +3,10 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { rpc } from '@/bridge/rpc'
-import type { PreviewData } from '@/bridge/contracts'
+import type { PreviewData, PreviewEntry } from '@/bridge/contracts'
 import OfficePreview from '@/components/preview/OfficePreview.vue'
+import FileTreeNode from '@/components/preview/FileTreeNode.vue'
+import { TreeEntryLimit, type PreviewTreeNode } from '@/components/preview/tree'
 
 const route = useRoute()
 const router = useRouter()
@@ -29,6 +31,13 @@ const imageY = ref(0)
 const imageDragging = ref(false)
 const folderHistory = ref<string[]>([])
 const folderIndex = ref(-1)
+const folderRoot = ref('')
+const folderName = ref('')
+const folderParent = ref('')
+const treeRoot = ref<PreviewTreeNode | null>(null)
+const selectedPath = ref('')
+const selectedLoading = ref(false)
+let previewLoadToken = 0
 const dragStart = { x: 0, y: 0, imageX: 0, imageY: 0 }
 let goHomeAfterClose = false
 const unsubscribers: Array<() => void> = []
@@ -72,11 +81,80 @@ const kindLabel = computed(() => {
 })
 
 const csvRows = computed(() => parseCsv(data.value?.text ?? ''))
+const treeNodes = computed(() => treeRoot.value?.children ?? [])
 
-async function load(path: string | undefined) {
-  if (!path) return
-  loading.value = true
-  error.value = ''
+const headerTitle = computed(() => {
+  if (folderRoot.value && data.value && data.value.kind !== 'folder')
+    return data.value.name
+  return data.value?.name || folderName.value || '文件预览'
+})
+
+const headerMeta = computed(() => {
+  if (folderRoot.value) {
+    if (data.value && data.value.kind !== 'folder')
+      return `${kindLabel.value} · ${data.value.sizeText} · ${data.value.path}`
+    return folderRoot.value
+  }
+  return data.value ? `${kindLabel.value} · ${data.value.sizeText} · ${data.value.path}` : ''
+})
+
+function toTreeNode(entry: PreviewEntry): PreviewTreeNode {
+  return {
+    name: entry.name,
+    fullPath: entry.fullPath,
+    isDirectory: entry.isDirectory,
+    kind: entry.kind,
+    kindText: entry.kindText,
+    sizeText: entry.sizeText,
+    expanded: false,
+    loading: false,
+    children: null,
+  }
+}
+
+/** 文件夹在前、名称自然排序；单目录超过上限时截断，避免大目录卡住界面。 */
+function mapTreeEntries(entries: PreviewEntry[] | null | undefined): PreviewTreeNode[] {
+  if (!entries?.length) return []
+  return entries
+    .slice()
+    .sort((left, right) => {
+      if (left.isDirectory !== right.isDirectory)
+        return left.isDirectory ? -1 : 1
+      return left.name.localeCompare(right.name, 'zh-CN', { numeric: true, sensitivity: 'base' })
+    })
+    .slice(0, TreeEntryLimit)
+    .map(toTreeNode)
+}
+
+function resetTree() {
+  folderRoot.value = ''
+  folderName.value = ''
+  folderParent.value = ''
+  treeRoot.value = null
+  selectedPath.value = ''
+  selectedLoading.value = false
+}
+
+function enterFolderTree(folder: PreviewData) {
+  folderRoot.value = folder.path
+  folderName.value = folder.name || folder.path
+  folderParent.value = folder.directory
+  selectedPath.value = ''
+  treeRoot.value = {
+    name: folder.name,
+    fullPath: folder.path,
+    isDirectory: true,
+    kind: 'folder',
+    kindText: '文件夹',
+    sizeText: '',
+    expanded: true,
+    loading: false,
+    children: mapTreeEntries(folder.entries),
+    truncated: (folder.entries?.length ?? 0) > TreeEntryLimit,
+  }
+}
+
+function resetContentView() {
   showRendered.value = false
   showMarkdownRendered.value = false
   markdownHtml.value = ''
@@ -84,18 +162,112 @@ async function load(path: string | undefined) {
   hexEditing.value = false
   hexDraft.value = ''
   resetImageTransform()
+}
+
+async function load(path: string | undefined) {
+  if (!path) return
+  const token = ++previewLoadToken
+  loading.value = true
+  error.value = ''
+  resetTree()
+  resetContentView()
   try {
-    data.value = await rpc.invoke('preview.load', { path })
-    if (!data.value.ok)
-      error.value = data.value.error ?? '加载失败'
-    if (data.value.kind === 'folder' && folderHistory.value.length === 0) {
-      folderHistory.value = [path]
-      folderIndex.value = 0
+    const result = await rpc.invoke('preview.load', { path })
+    if (token !== previewLoadToken)
+      return
+    data.value = result
+    if (!result.ok)
+      error.value = result.error ?? '加载失败'
+    if (result.kind === 'folder') {
+      enterFolderTree(result)
+      if (folderHistory.value.length === 0) {
+        folderHistory.value = [path]
+        folderIndex.value = 0
+      }
     }
   } catch (exception) {
-    error.value = exception instanceof Error ? exception.message : String(exception)
+    if (token === previewLoadToken)
+      error.value = exception instanceof Error ? exception.message : String(exception)
   } finally {
-    loading.value = false
+    if (token === previewLoadToken)
+      loading.value = false
+  }
+}
+
+/** 展开 / 折叠文件树目录，子项按需读取。 */
+async function toggleTreeNode(node: PreviewTreeNode) {
+  if (!node.isDirectory) {
+    await selectTreeFile(node)
+    return
+  }
+  if (node.expanded) {
+    node.expanded = false
+    return
+  }
+  node.expanded = true
+  if (node.children)
+    return
+
+  node.loading = true
+  try {
+    const result = await rpc.invoke('preview.load', { path: node.fullPath })
+    if (!result.ok) {
+      node.expanded = false
+      ElMessage.warning(result.error ?? `无法读取 ${node.name}`)
+      return
+    }
+    node.children = mapTreeEntries(result.entries)
+    node.truncated = (result.entries?.length ?? 0) > TreeEntryLimit
+  } catch (exception) {
+    node.expanded = false
+    ElMessage.error(exception instanceof Error ? exception.message : String(exception))
+  } finally {
+    node.loading = false
+  }
+}
+
+/** 点击文件树里的文件：右侧显示详情，不改变外层预览队列。 */
+async function selectTreeFile(node: PreviewTreeNode) {
+  const token = ++previewLoadToken
+  selectedPath.value = node.fullPath
+  selectedLoading.value = true
+  error.value = ''
+  resetContentView()
+  try {
+    const result = await rpc.invoke('preview.load', { path: node.fullPath })
+    if (token !== previewLoadToken)
+      return
+    data.value = result
+    if (!result.ok)
+      error.value = result.error ?? '加载失败'
+  } catch (exception) {
+    if (token === previewLoadToken)
+      error.value = exception instanceof Error ? exception.message : String(exception)
+  } finally {
+    if (token === previewLoadToken)
+      selectedLoading.value = false
+  }
+}
+
+async function refreshTree() {
+  if (folderRoot.value)
+    await load(folderRoot.value)
+}
+
+async function openParentFolder() {
+  if (folderParent.value)
+    await openFolder(folderParent.value)
+}
+
+async function openFolderInExplorer() {
+  if (!folderRoot.value)
+    return
+  try {
+    const result = await rpc.invoke('shell.openFolder', { path: folderRoot.value })
+    if (!result.ok)
+      ElMessage.warning(result.message)
+  } catch (exception) {
+    ElMessage.error(exception instanceof Error ? exception.message : String(exception))
   }
 }
 
@@ -481,8 +653,8 @@ onBeforeUnmount(() => {
       @dblclick="toggleMaximizeWindow"
     >
       <div class="preview-title">
-        <strong>{{ data?.name ?? '文件预览' }}</strong>
-        <span v-if="data" class="preview-meta">{{ kindLabel }} · {{ data.sizeText }} · {{ data.path }}</span>
+        <strong>{{ headerTitle }}</strong>
+        <span v-if="headerMeta" class="preview-meta">{{ headerMeta }}</span>
       </div>
       <div class="preview-actions" @pointerdown.stop @dblclick.stop>
         <el-button size="small" text @click="backHome">返回主页</el-button>
@@ -519,9 +691,36 @@ onBeforeUnmount(() => {
     <el-alert v-if="error" type="error" :title="error" show-icon :closable="false" class="preview-alert" />
     <el-alert v-if="data?.notice" type="warning" :title="data.notice" show-icon :closable="false" class="preview-alert" />
 
-    <div v-loading="loading" class="preview-body">
-      <template v-if="data">
-        <div v-if="isImage" class="image-view" @wheel.prevent="onImageWheel">
+    <div v-loading="loading" class="preview-body" :class="{ 'preview-body--split': folderRoot }">
+      <aside v-if="folderRoot" class="folder-tree-pane" data-testid="preview-file-tree">
+        <div class="folder-tree-header">
+          <span class="folder-tree-title" :title="folderRoot">{{ folderName }}</span>
+          <div class="folder-tree-actions">
+            <el-button size="small" text :disabled="!folderParent" @click="openParentFolder">上级</el-button>
+            <el-button size="small" text @click="refreshTree">刷新</el-button>
+            <el-button size="small" text @click="openFolderInExplorer">资源管理器</el-button>
+          </div>
+        </div>
+        <el-scrollbar class="folder-tree-scroll">
+          <ul v-if="treeNodes.length" class="folder-tree">
+            <FileTreeNode
+              v-for="node in treeNodes"
+              :key="node.fullPath"
+              :node="node"
+              :depth="0"
+              :selected-path="selectedPath"
+              @toggle="toggleTreeNode"
+              @select="selectTreeFile"
+            />
+          </ul>
+          <div v-else class="folder-tree-empty">空文件夹</div>
+          <div v-if="treeRoot?.truncated" class="folder-tree-note">仅显示前 500 项</div>
+        </el-scrollbar>
+      </aside>
+
+      <div v-loading="selectedLoading" class="preview-detail" data-testid="preview-detail">
+        <template v-if="data">
+          <div v-if="isImage" class="image-view" @wheel.prevent="onImageWheel">
           <img
             v-if="data.fileUrl"
             :src="data.fileUrl"
@@ -572,6 +771,11 @@ onBeforeUnmount(() => {
               <template #default="{ row }">{{ row[columnIndex] }}</template>
             </el-table-column>
           </el-table>
+        </div>
+
+        <div v-else-if="isFolder && folderRoot" class="empty-view tree-welcome">
+          <p>从左侧选择文件以预览</p>
+          <span class="preview-meta">{{ treeNodes.length }} 个条目</span>
         </div>
 
         <div v-else-if="isFolder" class="folder-view">
@@ -679,8 +883,9 @@ onBeforeUnmount(() => {
           <p>{{ data.notice || '没有可用的预览方式' }}</p>
           <el-button @click="openLegacy">用旧预览窗口打开</el-button>
         </div>
-      </template>
-      <div v-else-if="!loading" class="empty-view">没有可预览的文件</div>
+        </template>
+        <div v-else-if="!loading" class="empty-view">没有可预览的文件</div>
+      </div>
     </div>
   </section>
 </template>
@@ -1021,5 +1226,109 @@ onBeforeUnmount(() => {
   height: 100%;
   color: var(--text-muted);
   text-align: center;
+}
+
+.preview-detail {
+  display: contents;
+}
+
+.preview-body--split {
+  display: flex;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.preview-body--split .preview-detail {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 12px 12px;
+}
+
+.folder-tree-pane {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 300px;
+  min-width: 220px;
+  max-width: 45%;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.folder-tree-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.folder-tree-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.folder-tree-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0;
+}
+
+.folder-tree-actions :deep(.el-button) {
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+.folder-tree-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.folder-tree {
+  margin: 0;
+  padding: 6px 6px 10px 0;
+  list-style: none;
+}
+
+.folder-tree-empty {
+  padding: 12px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.folder-tree-note {
+  padding: 4px 12px 10px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.tree-welcome {
+  gap: 6px;
+}
+
+@media (max-width: 720px) {
+  .preview-body--split {
+    flex-direction: column;
+  }
+
+  .folder-tree-pane {
+    width: auto;
+    max-width: none;
+    height: 40%;
+    min-height: 160px;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
 }
 </style>

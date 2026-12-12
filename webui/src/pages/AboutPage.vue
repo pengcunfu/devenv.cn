@@ -55,7 +55,7 @@ async function openLogs() {
     <header class="page-header">
       <div>
         <h1>关于与帮助</h1>
-        <p>燧岚开发盒子 · Vue 单页壳 P5</p>
+        <p>燧岚开发盒子</p>
       </div>
       <el-button @click="router.push('/')">返回首页</el-button>
     </header>
@@ -64,14 +64,12 @@ async function openLogs() {
       <div class="brand">燧岚开发盒子</div>
       <p class="version">v{{ app.version }}</p>
       <p class="description">
-        当前主界面运行在单个 WebView2 中，业务能力仍由 DevEnv.Core 提供。
-        设置四页签、快捷键录制、语音与组件管理、26 个工具、开发环境、熔岩环境、剪贴板与文件预览已经接入 Vue；Office 文档预览暂回退旧窗。
+        把开发环境、熔岩环境、常用 Windows 系统工具与实用小工具收进同一个窗口，
+        并提供文件快速预览、截图 OCR、取色、语音输入与网页翻译。
       </p>
       <el-descriptions :column="2" border>
-        <el-descriptions-item label="Bridge 版本">{{ app.info?.webUi ?? 'P1' }}</el-descriptions-item>
-        <el-descriptions-item label="运行时">{{ app.info?.runtime ?? 'unknown' }}</el-descriptions-item>
-        <el-descriptions-item label="当前主题">{{ app.theme }}</el-descriptions-item>
-        <el-descriptions-item label="界面栈">Vue 3 + Element Plus</el-descriptions-item>
+        <el-descriptions-item label="运行时">{{ app.info?.runtime ?? '未知' }}</el-descriptions-item>
+        <el-descriptions-item label="当前主题">{{ app.theme === 'dark' ? '深色' : '浅色' }}</el-descriptions-item>
         <el-descriptions-item label="官网" :span="2">devenv.cn</el-descriptions-item>
       </el-descriptions>
     </el-card>

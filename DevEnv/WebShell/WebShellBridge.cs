@@ -1439,6 +1439,15 @@ internal sealed class WebShellBridge : IDisposable
                 return new OperationDto { Ok = true, Message = "已在默认浏览器打开" };
             }
 
+            case "shell.openFolder":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                if (!Directory.Exists(path))
+                    return new OperationDto { Ok = false, Message = "文件夹不存在" };
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+                return new OperationDto { Ok = true, Message = "已在资源管理器中打开" };
+            }
+
             case "shell.openLogs":
             {
                 string dir = Path.Combine(

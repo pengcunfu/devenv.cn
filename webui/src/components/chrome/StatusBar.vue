@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useRoute } from 'vue-router'
 import { useAppStore } from '@/stores/app'
@@ -7,6 +8,7 @@ import { useCatalogStore } from '@/stores/catalog'
 const app = useAppStore()
 const catalog = useCatalogStore()
 const route = useRoute()
+const pageTitle = computed(() => (typeof route.meta.title === 'string' ? route.meta.title : '首页'))
 
 async function toggleTheme(value: string | number | boolean) {
   try {
@@ -21,9 +23,9 @@ async function toggleTheme(value: string | number | boolean) {
   <footer class="status-bar" data-testid="status-bar">
     <div class="status-left">
       <span class="status-dot" :class="{ online: app.ready }" />
-      <span>{{ app.ready ? 'Bridge 已连接' : 'Bridge 连接中…' }}</span>
+      <span>{{ app.ready ? '已就绪' : '正在启动…' }}</span>
       <span class="status-separator">·</span>
-      <span>{{ route.path }}</span>
+      <span>{{ pageTitle }}</span>
       <span class="status-separator">·</span>
       <span>{{ catalog.toolCount }} 个工具</span>
     </div>

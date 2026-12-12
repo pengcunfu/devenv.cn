@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { rpc } from '@/bridge/rpc'
@@ -9,24 +8,6 @@ import { useCatalogStore } from '@/stores/catalog'
 const router = useRouter()
 const app = useAppStore()
 const catalog = useCatalogStore()
-const pong = ref('未测试')
-
-async function ping() {
-  try {
-    const result = await rpc.invoke('app.ping', { value: 'pong' })
-    pong.value = `${result.value} @ ${new Date(result.at).toLocaleTimeString()}`
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
-  }
-}
-
-async function openSettings() {
-  await router.push('/settings')
-}
-
-async function openNetworkTool() {
-  await router.push('/tools/network')
-}
 
 async function openTranslator() {
   try {
@@ -41,15 +22,15 @@ async function openTranslator() {
   <section class="home-page" data-testid="home-page">
     <div class="hero">
       <div>
-        <div class="hero-kicker">P5 · 文件预览迁移</div>
-        <h1>Vue + Element Plus 已经接管主窗口</h1>
+        <div class="hero-kicker">燧岚开发盒子</div>
+        <h1>开发环境与常用工具，一个窗口搞定</h1>
         <p>
-          当前页面运行在单个 WebView2 中，通过进程内 WebMessage JSON-RPC 调用
-          <code>DevEnv.Core</code>。设置、26 个工具、开发环境、熔岩环境与剪贴板已经在这个窗口内路由切换。
+          在这里配置和启停开发服务、切换熔岩环境，也能直接打开网络监控、剪贴板、文件预览与熔岩翻译。
+          26 个工具、设置与工作区都可以从顶部菜单进入。
         </p>
       </div>
       <el-tag :type="app.ready ? 'success' : 'warning'" effect="dark" size="large">
-        {{ app.ready ? 'Bridge Ready' : 'Connecting' }}
+        {{ app.ready ? '已就绪' : '正在启动' }}
       </el-tag>
     </div>
 
@@ -67,43 +48,37 @@ async function openTranslator() {
         <strong>{{ app.theme === 'dark' ? '深色' : '浅色' }}</strong>
       </div>
       <div class="stat-card">
-        <span class="stat-label">Bridge 往返</span>
-        <strong class="stat-small">{{ pong }}</strong>
+        <span class="stat-label">运行状态</span>
+        <strong>{{ app.ready ? '正常' : '启动中' }}</strong>
       </div>
     </div>
 
     <div class="home-grid">
       <el-card shadow="never" class="home-card">
         <template #header>
-          <div class="card-header">
-            <span>快速入口</span>
-            <el-tag size="small" effect="plain">P0</el-tag>
-          </div>
+          <div class="card-header"><span>快速入口</span></div>
         </template>
         <div class="quick-actions">
-          <el-button type="primary" @click="router.push('/settings')">打开 Vue 设置页</el-button>
+          <el-button type="primary" @click="router.push('/settings')">打开设置</el-button>
           <el-button @click="router.push('/devenv')">开发环境</el-button>
           <el-button @click="router.push('/lava')">熔岩环境</el-button>
-          <el-button @click="openSettings">打开设置</el-button>
-          <el-button @click="openNetworkTool">打开网络监控</el-button>
-          <el-button @click="openTranslator">打开熔岩翻译</el-button>
-          <el-button text @click="ping">测试 Bridge</el-button>
+          <el-button @click="router.push('/tools/network')">网络监控</el-button>
+          <el-button @click="openTranslator">熔岩翻译</el-button>
+          <el-button @click="router.push('/clipboard')">熔岩剪贴板</el-button>
         </div>
       </el-card>
 
       <el-card shadow="never" class="home-card">
         <template #header>
-          <div class="card-header"><span>已接入的 Bridge 方法</span></div>
+          <div class="card-header"><span>常用功能</span></div>
         </template>
-        <ul class="method-list">
-          <li><code>app.ready</code><span>版本、主题、运行时</span></li>
-          <li><code>catalog.get</code><span>系统工具 / 内置工具 / 实用工具</span></li>
-          <li><code>settings.get</code><span>读取 data.json 常规设置</span></li>
-          <li><code>settings.saveGeneral</code><span>保存托盘 / 自启 / 主题</span></li>
-          <li><code>theme.set</code><span>立即切换深浅色</span></li>
-          <li><code>tool.open</code><span>按 id 切换到 SPA 工具路由</span></li>
-          <li><code>system.run</code><span>运行系统工具</span></li>
-          <li><code>translator.open</code><span>在主 WebView 打开熔岩翻译</span></li>
+        <ul class="feature-list">
+          <li><span>开发环境</span><span>配置、启动与停止本地开发服务</span></li>
+          <li><span>熔岩环境</span><span>绿色版进程、软件目录与镜像配置</span></li>
+          <li><span>系统工具</span><span>常用 Windows 管理程序</span></li>
+          <li><span>实用工具</span><span>文本、文件、图像与系统维护</span></li>
+          <li><span>文件快速预览</span><span>资源管理器选中文件后按空格预览</span></li>
+          <li><span>全局快捷键</span><span>在「设置 → 快捷键」查看与修改</span></li>
         </ul>
       </el-card>
     </div>
@@ -112,8 +87,8 @@ async function openTranslator() {
       type="info"
       :closable="false"
       show-icon
-      title="Vue 单页壳"
-      description="单窗口、单 WebView2、Bridge、主题、设置四页签、26 个工具、开发环境、熔岩环境、剪贴板、文件预览与熔岩翻译均已在 Vue 内完成；截图 / OCR / 取色 / 语音浮层保持原生。"
+      title="使用提示"
+      description="主窗口收起后驻留托盘，可单击托盘图标或按全局热键重新打开；设置、快捷键与全部工具都从顶部菜单进入。"
     />
   </section>
 </template>
@@ -188,10 +163,6 @@ async function openTranslator() {
   font-weight: 650;
 }
 
-.stat-small {
-  font-size: 13px !important;
-}
-
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
@@ -215,7 +186,7 @@ async function openTranslator() {
   gap: 8px;
 }
 
-.method-list {
+.feature-list {
   display: grid;
   gap: 8px;
   margin: 0;
@@ -223,7 +194,7 @@ async function openTranslator() {
   list-style: none;
 }
 
-.method-list li {
+.feature-list li {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -232,18 +203,18 @@ async function openTranslator() {
   border-bottom: 1px dashed var(--border);
 }
 
-.method-list li:last-child {
+.feature-list li:last-child {
   padding-bottom: 0;
   border-bottom: 0;
 }
 
-.method-list code {
-  color: var(--accent);
-  font-family: 'Cascadia Code', Consolas, monospace;
-  font-size: 12px;
+.feature-list span:first-child {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
 }
 
-.method-list span {
+.feature-list span:last-child {
   color: var(--text-muted);
   font-size: 12px;
   text-align: right;

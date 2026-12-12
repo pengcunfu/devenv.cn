@@ -683,6 +683,7 @@ export interface Api {
     result: OperationResult
   }
   'dialog.pickFiles': { params: { filter?: string }; result: { paths: string[] } }
+  'shell.openFolder': { params: { path: string }; result: OperationResult }
   'dialog.pickFolder': { params: void; result: { path: string | null } }
   'dialog.saveFile': {
     params: { suggested?: string; filter?: string }

@@ -34,11 +34,6 @@ function openWorkspace(id: 'devenv' | 'lava') {
         熔岩环境
       </button>
     </div>
-
-    <div class="workspace-meta">
-      <span class="workspace-hint">P0 单页壳 · 工具路由化</span>
-      <el-tag size="small" effect="plain" type="info">Vue + Element Plus</el-tag>
-    </div>
   </div>
 </template>
 
@@ -80,16 +75,5 @@ function openWorkspace(id: 'devenv' | 'lava') {
   border-color: var(--accent-soft-border);
   background: var(--accent-soft);
   color: var(--accent);
-}
-
-.workspace-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.workspace-hint {
-  color: var(--text-muted);
-  font-size: 12px;
 }
 </style>

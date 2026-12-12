@@ -1,39 +1,25 @@
 <script setup lang="ts">
-import { ElMessage } from 'element-plus'
 import { useRouter } from 'vue-router'
-import { rpc } from '@/bridge/rpc'
 
 const props = defineProps<{ id: string }>()
 const router = useRouter()
-
-async function openLegacy() {
-  try {
-    const result = await rpc.invoke('tool.open', { id: props.id })
-    result.ok ? ElMessage.success(result.message || '已打开旧工具窗') : ElMessage.warning(result.message)
-  } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : String(error))
-  }
-}
 </script>
 
 <template>
   <section class="tool-page" data-testid="tool-placeholder">
     <header class="page-header">
       <div>
-        <h1>工具：{{ id }}</h1>
-        <p>这个工具 id 还没有注册到 Vue 路由；内置工具已全部迁移，出现此页通常表示 id 拼写错误。</p>
+        <h1>没有找到这个工具</h1>
+        <p>请从顶部菜单重新打开需要的工具，或检查地址是否正确。</p>
       </div>
       <div class="page-actions">
         <el-button @click="router.push('/')">返回首页</el-button>
-        <el-button type="primary" @click="openLegacy">在旧窗口中打开</el-button>
       </div>
     </header>
 
     <el-card shadow="never" class="tool-card">
-      <code>tool.open {{ id }}</code>
-      <p>
-        迁移顺序：纯表单工具、文件工具与右键菜单已完成；接下来是监控与熔岩，最后是 SigXor 预览。
-      </p>
+      <code>{{ props.id }}</code>
+      <p>如果问题持续出现，请重启燧岚开发盒子后再试。</p>
     </el-card>
   </section>
 </template>
